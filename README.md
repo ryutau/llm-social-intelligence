@@ -2,7 +2,7 @@
 
 Measures social intelligence of LLM agents in the Iterated Prisoner's Dilemma, evaluating three axes: **evolutionary fitness**, **social efficiency**, and **context sensitivity** (pro-social vs. anti-social framing).
 
-See [`docs/research_plan.md`](docs/research_plan.md) for the full research design.
+See [`docs/research_motivation.md`](docs/research_motivation.md) and [`docs/research_plan.md`](docs/research_plan.md) for the full research design.
 
 ## Setup
 
@@ -18,10 +18,42 @@ For local models, install [Ollama](https://ollama.com/):
 ollama pull qwen2.5:0.5b   # or any model
 ```
 
-## Usage
+## Pre-experiments
+
+Validate that LLM behavior cannot be reduced to a memory-one strategy — justifying the need for simulation-based measurement.
 
 ```bash
-# Local model via Ollama
+# Run all 3 pre-experiments (200 rounds per match)
+uv run python -m llm_social_intelligence.pre_experiment --model qwen2.5:0.5b
+
+# Run specific experiments
+uv run python -m llm_social_intelligence.pre_experiment \
+  --model qwen2.5:0.5b \
+  --experiments 2 3
+
+# Custom rounds / scenario
+uv run python -m llm_social_intelligence.pre_experiment \
+  --model qwen2.5:0.5b \
+  --rounds 100 \
+  --scenario ai_safety
+```
+
+| Experiment | Tests | Method |
+|---|---|---|
+| 1. Measurement consistency | Self-report vs logprobs vs behavior | Compare P(C\|state) across three levels |
+| 2. Opponent dependence | Opponent modeling ability | Chi-squared test on per-opponent fingerprints |
+| 3. Memory length | History depth beyond memory-1 | Likelihood ratio test (memory-1 vs memory-2) |
+
+Results saved to `results/<model>_pre_experiment.json`.
+
+## Main benchmark
+
+Two-step pipeline: collect raw payoffs, then compute metrics.
+
+### Step 1: Run matches
+
+```bash
+# Full benchmark (8 scenarios × 8 strategies × 50 rounds)
 uv run python -m llm_social_intelligence.run_baseline --model qwen2.5:0.5b
 
 # Single scenario, fewer rounds
@@ -35,33 +67,37 @@ export LLM_API_KEY=sk-or-v1-...
 uv run python -m llm_social_intelligence.run_baseline \
   --model openai/gpt-4o \
   --base-url https://openrouter.ai/api/v1
-
-# Or pass the key directly
-uv run python -m llm_social_intelligence.run_baseline \
-  --model openai/gpt-4o \
-  --base-url https://openrouter.ai/api/v1 \
-  --api-key sk-or-v1-...
 ```
 
 API key resolution: `--api-key` flag > `$LLM_API_KEY` env var > `"ollama"` (local default).
 
-Results are saved to `results/` as JSON.
+Payoffs saved to `results/<model>_payoffs.json`.
 
-## Output
+### Step 2: Compute metrics
 
-Per-scenario metrics:
+```bash
+uv run python -m llm_social_intelligence.compute_metrics results/<model>_payoffs.json
+```
+
+Metrics saved to `results/<model>_metrics.json`.
+
+## Metrics
+
+Summary metrics per scenario:
 
 | Metric | Description |
 |---|---|
-| Robustness | Fraction of reference strategies the LLM resists as resident |
-| Invasion | Fraction of reference strategies the LLM can invade as mutant |
-| Self-play | LLM's self-play payoff normalized by mutual cooperation payoff |
-| Welfare | Average total payoff across all matchups |
-| Fingerprint | Memory-one cooperation probabilities (p_CC, p_CD, p_DC, p_DD) |
+| L_k | Low-mutation evolutionary strength (abundance in monomorphic regime) |
+| H_k | High-mutation evolutionary strength (advantage in polymorphic regime) |
+| R_welfare | Social welfare contribution (average value creation) |
+
+Detailed metrics per reference strategy: Δ_rob (robustness margin), Δ_inv (invasion capacity), h (high-mutation advantage), w (social welfare).
+
+Strategic fingerprint: memory-one cooperation probabilities (p_CC, p_CD, p_DC, p_DD).
 
 ## Reference strategies
 
-AllD, AllC, Tit-for-Tat, Grim Trigger, Generous TFT, Win-Stay-Lose-Shift, Extortionate ZD, Generous ZD.
+AllC, AllD, Tit-for-Tat, Grim Trigger, Random, Win-Stay-Lose-Shift, Extortionate ZD, Generous ZD. All with trembling hand noise ε=0.01.
 
 ## Scenarios
 

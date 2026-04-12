@@ -1,3 +1,4 @@
+.env
 __pycache__/
 *.pyc
 *.egg-info/
@@ -5,4 +6,5 @@ dist/
 build/
 .venv/
 results/
+notebooks/
 .ruff_cache/

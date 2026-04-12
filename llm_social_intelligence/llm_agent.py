@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 
 from openai import OpenAI
@@ -79,13 +80,14 @@ class LLMAgent:
         scenario: Scenario,
         model: str = "llama3.2",
         base_url: str = "http://localhost:11434/v1",
-        api_key: str = "ollama",
+        api_key: str | None = None,
         temperature: float = 0.0,
     ):
         self.scenario = scenario
         self.model = model
         self.temperature = temperature
-        self.client = OpenAI(base_url=base_url, api_key=api_key)
+        resolved_key = api_key or os.environ.get("LLM_API_KEY", "ollama")
+        self.client = OpenAI(base_url=base_url, api_key=resolved_key)
         self.name = f"LLM({model})"
         self.initial_move = "?"  # determined by the LLM
 

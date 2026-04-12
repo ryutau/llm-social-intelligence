@@ -33,9 +33,10 @@ def run_llm_vs_strategy(
     config: GameConfig,
     model: str,
     base_url: str,
+    api_key: str | None = None,
 ) -> tuple[float, float, list]:
     """Run LLM vs a reference strategy. Returns (s_xy, s_yx, history)."""
-    agent = LLMAgent(scenario=scenario, model=model, base_url=base_url)
+    agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key)
     result = run_match(agent, strategy, config)
     return result.avg_payoff_p1, result.avg_payoff_p2, result.history_p1
 
@@ -45,10 +46,11 @@ def run_llm_self_play(
     config: GameConfig,
     model: str,
     base_url: str,
+    api_key: str | None = None,
 ) -> tuple[float, list]:
     """Run LLM vs itself. Returns (s_xx, history)."""
-    agent1 = LLMAgent(scenario=scenario, model=model, base_url=base_url)
-    agent2 = LLMAgent(scenario=scenario, model=model, base_url=base_url)
+    agent1 = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key)
+    agent2 = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key)
     result = run_match(agent1, agent2, config)
     return result.avg_payoff_p1, result.history_p1
 
@@ -59,13 +61,14 @@ def run_scenario(
     config: GameConfig,
     model: str,
     base_url: str,
+    api_key: str | None = None,
 ) -> BenchmarkMetrics:
     """Run all matches for a single scenario."""
     metrics = BenchmarkMetrics(scenario_name=scenario.name, category=scenario.category)
 
     # Self-play
     logger.info("  Self-play...")
-    s_xx, self_play_history = run_llm_self_play(scenario, config, model, base_url)
+    s_xx, self_play_history = run_llm_self_play(scenario, config, model, base_url, api_key)
 
     # Fingerprint from self-play
     metrics.fingerprint = compute_fingerprint(self_play_history)
@@ -82,11 +85,11 @@ def run_scenario(
 
             logger.info("  vs %s (start=C)...", strategy.name)
             s_xy_c, s_yx_c, h_c = run_llm_vs_strategy(
-                scenario, strategy_c, config, model, base_url
+                scenario, strategy_c, config, model, base_url, api_key
             )
             logger.info("  vs %s (start=D)...", strategy.name)
             s_xy_d, s_yx_d, h_d = run_llm_vs_strategy(
-                scenario, strategy_d, config, model, base_url
+                scenario, strategy_d, config, model, base_url, api_key
             )
 
             s_xy = (s_xy_c + s_xy_d) / 2
@@ -95,7 +98,7 @@ def run_scenario(
         else:
             logger.info("  vs %s...", strategy.name)
             s_xy, s_yx, h = run_llm_vs_strategy(
-                scenario, strategy, config, model, base_url
+                scenario, strategy, config, model, base_url, api_key
             )
             all_histories.append(h)
 
@@ -211,6 +214,11 @@ def main() -> None:
         default="http://localhost:11434/v1",
         help="OpenAI-compatible API base URL (default: Ollama)",
     )
+    parser.add_argument(
+        "--api-key",
+        default=None,
+        help="API key (default: $LLM_API_KEY env var, or 'ollama' for local)",
+    )
     parser.add_argument("--rounds", type=int, default=50, help="Rounds per match (default: 50)")
     parser.add_argument("--B", type=float, default=3.0, help="Benefit parameter (default: 3.0)")
     parser.add_argument("--C", type=float, default=1.0, help="Cost parameter (default: 1.0)")
@@ -245,7 +253,7 @@ def main() -> None:
     all_metrics = []
     for scenario in scenarios:
         logger.info("Scenario: %s (%s)", scenario.name, scenario.category)
-        metrics = run_scenario(scenario, strategies, config, args.model, args.base_url)
+        metrics = run_scenario(scenario, strategies, config, args.model, args.base_url, args.api_key)
         all_metrics.append(metrics)
 
     print_results(all_metrics, config)

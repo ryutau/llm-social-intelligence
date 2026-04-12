@@ -6,17 +6,22 @@ See [`docs/research_plan.md`](docs/research_plan.md) for the full research desig
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/) (or any OpenAI-compatible local LLM server).
+Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
+```
+
+For local models, install [Ollama](https://ollama.com/):
+
+```bash
 ollama pull qwen2.5:0.5b   # or any model
 ```
 
 ## Usage
 
 ```bash
-# Full benchmark (8 scenarios × 8 strategies × 50 rounds)
+# Local model via Ollama
 uv run python -m llm_social_intelligence.run_baseline --model qwen2.5:0.5b
 
 # Single scenario, fewer rounds
@@ -25,11 +30,20 @@ uv run python -m llm_social_intelligence.run_baseline \
   --scenarios climate_negotiation \
   --rounds 10
 
-# Custom server (llama.cpp, vLLM, LM Studio, etc.)
+# Remote API (OpenRouter, Together, etc.)
+export LLM_API_KEY=sk-or-v1-...
 uv run python -m llm_social_intelligence.run_baseline \
-  --model my-model \
-  --base-url http://localhost:8080/v1
+  --model openai/gpt-4o \
+  --base-url https://openrouter.ai/api/v1
+
+# Or pass the key directly
+uv run python -m llm_social_intelligence.run_baseline \
+  --model openai/gpt-4o \
+  --base-url https://openrouter.ai/api/v1 \
+  --api-key sk-or-v1-...
 ```
+
+API key resolution: `--api-key` flag > `$LLM_API_KEY` env var > `"ollama"` (local default).
 
 Results are saved to `results/` as JSON.
 

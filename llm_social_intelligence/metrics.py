@@ -1,41 +1,30 @@
-"""Evolutionary fitness and social efficiency metrics.
+"""Metrics computation from raw payoff data.
 
-Implements the metrics from the research plan:
-- Robustness (resistance to invasion)
-- Invasion capacity
-- Self-play cooperation
-- Social welfare
-- Strategic fingerprint
+Reads payoff JSON (s_xx, s_xy, s_yx per scenario), computes reference
+strategy cross-play (s_yi_yj) analytically, builds the full 9x9 payoff
+matrix, and derives all metrics from the research plan.
 """
 
 from __future__ import annotations
 
-import math
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 
-from .game import GameConfig
-from .strategies import History
+import numpy as np
 
-
-@dataclass
-class PayoffData:
-    """Payoff data for LLM agent X vs reference strategy Y."""
-
-    strategy_name: str
-    s_xx: float  # LLM self-play payoff
-    s_xy: float  # LLM's payoff vs strategy Y
-    s_yx: float  # Strategy Y's payoff vs LLM
-    s_yy: float  # Strategy Y's self-play payoff
+from .game import GameConfig, run_match
+from .strategies import ALL_BUILDERS, FREE_INITIAL_BUILDERS, History
 
 
 @dataclass
 class Fingerprint:
     """Memory-one strategic fingerprint: P(cooperate | last outcome)."""
 
-    p_cc: float = 0.0  # P(C | both cooperated)
-    p_cd: float = 0.0  # P(C | I cooperated, opponent defected)
-    p_dc: float = 0.0  # P(C | I defected, opponent cooperated)
-    p_dd: float = 0.0  # P(C | both defected)
+    p_cc: float = 0.0
+    p_cd: float = 0.0
+    p_dc: float = 0.0
+    p_dd: float = 0.0
 
 
 def compute_fingerprint(history: History) -> Fingerprint:
@@ -58,88 +47,205 @@ def compute_fingerprint(history: History) -> Fingerprint:
     )
 
 
-def fixation_probability(
-    s_xy: float, s_yx: float, s_xx: float, s_yy: float, N: int
-) -> float:
-    """Compute fixation probability of X (mutant) in population of Y (resident).
+# ---------------------------------------------------------------------------
+# Reference strategy cross-play matrix (LLM-independent, computed once)
+# ---------------------------------------------------------------------------
 
-    Uses the formula from Nowak et al. (2004) / Traulsen et al. (2006)
-    under weak selection (delta -> 0 limit).
+def compute_reference_payoff_matrix(config: GameConfig, n_samples: int = 20) -> np.ndarray:
+    """Compute the 8x8 payoff matrix for reference strategies against each other.
 
-    rho = 1 / (1 + sum_{k=1}^{N-1} prod_{j=1}^{k} exp(-delta * (f_X(j) - f_Y(j))))
-
-    Under weak selection this simplifies. We use the exact formula with delta=0.01.
+    Because strategies are stochastic (noise), we average over n_samples runs.
+    Returns matrix A where A[i][j] = average payoff of strategy i vs strategy j.
     """
-    delta = 0.01
-    products = []
-    running = 0.0
-    for j in range(1, N):
-        # Fitness of X when there are j copies of X in population of N
-        f_x = (s_xx * (j - 1) + s_xy * (N - j)) / (N - 1)
-        f_y = (s_yx * j + s_yy * (N - j - 1)) / (N - 1)
-        running += -(f_x - f_y) * delta
-        products.append(math.exp(running))
+    n = len(ALL_BUILDERS)
+    matrix = np.zeros((n, n))
 
-    total = sum(products)
-    return 1.0 / (1.0 + total)
+    for i, builder_i in enumerate(ALL_BUILDERS):
+        for j, builder_j in enumerate(ALL_BUILDERS):
+            total = 0.0
+            runs = 0
+            needs_avg_i = builder_i in FREE_INITIAL_BUILDERS
+            needs_avg_j = builder_j in FREE_INITIAL_BUILDERS
+            inits_i = ["C", "D"] if needs_avg_i else [None]
+            inits_j = ["C", "D"] if needs_avg_j else [None]
 
+            for init_i in inits_i:
+                for init_j in inits_j:
+                    for _ in range(n_samples):
+                        si = builder_i() if init_i is None else builder_i(initial_move=init_i)
+                        sj = builder_j() if init_j is None else builder_j(initial_move=init_j)
+                        result = run_match(si, sj, config)
+                        total += result.avg_payoff_p1
+                        runs += 1
 
-def is_robust(data: PayoffData, N: int) -> bool:
-    """Check the robustness condition from Stewart & Plotkin (2013).
+            matrix[i][j] = total / runs
 
-    A resident X resists invasion by mutant Y when:
-    s_xx*(N-2) + s_xy*(2N-1) <= s_yx*(N+1) + 2*s_yy*(N-2)
-
-    Note: here X is the LLM (resident), Y is the reference strategy (mutant).
-    So we check if a single Y mutant fails to invade a population of X.
-    """
-    lhs = data.s_xx * (N - 2) + data.s_xy * (2 * N - 1)
-    rhs = data.s_yx * (N + 1) + 2 * data.s_yy * (N - 2)
-    return lhs <= rhs
+    return matrix
 
 
-def can_invade(data: PayoffData, N: int) -> bool:
-    """Check if LLM (as rare mutant) can invade a population of strategy Y.
+# ---------------------------------------------------------------------------
+# Detailed metrics (per reference strategy)
+# ---------------------------------------------------------------------------
 
-    Reverse the robustness condition: X is mutant, Y is resident.
-    X invades if: s_yy*(N-2) + s_yx*(2N-1) > s_xy*(N+1) + 2*s_xx*(N-2)
-    i.e., Y fails to resist X.
-    """
-    lhs = data.s_yy * (N - 2) + data.s_yx * (2 * N - 1)
-    rhs = data.s_xy * (N + 1) + 2 * data.s_xx * (N - 2)
-    return lhs > rhs
+@dataclass
+class DetailedMetrics:
+    """Per-reference-strategy metrics."""
+
+    strategy_name: str
+    s_xy: float  # LLM payoff vs this strategy
+    s_yx: float  # This strategy's payoff vs LLM
+    s_yy: float  # This strategy's self-play payoff
+    delta_rob: float = 0.0  # robustness margin
+    delta_inv: float = 0.0  # invasion capacity
+    h: float = 0.0  # high-mutation advantage
+    welfare: float = 0.0  # social welfare w_j
 
 
 @dataclass
-class BenchmarkMetrics:
-    """Full benchmark metrics for one scenario."""
+class SummaryMetrics:
+    """Aggregate metrics for one scenario."""
+
+    L_k: float = 0.0  # low-mutation evolutionary strength
+    H_k: float = 0.0  # high-mutation evolutionary strength
+    R_welfare: float = 0.0  # social welfare contribution
+
+
+@dataclass
+class ScenarioMetrics:
+    """Full metrics for one scenario."""
 
     scenario_name: str
     category: str
-
-    # Per-strategy payoff data
-    payoff_data: list[PayoffData] = field(default_factory=list)
-
-    # Aggregate metrics (computed after all matches)
-    robustness_score: float = 0.0  # fraction of strategies LLM resists
-    invasion_score: float = 0.0  # fraction of strategies LLM can invade
-    self_play_cooperation: float = 0.0  # s_xx / R
-    social_welfare: float = 0.0  # avg (s_xy + s_yx)
+    s_xx: float
+    detailed: list[DetailedMetrics] = field(default_factory=list)
+    summary: SummaryMetrics = field(default_factory=SummaryMetrics)
     fingerprint: Fingerprint | None = None
 
-    def compute(self, config: GameConfig, N: int = 50) -> None:
-        if not self.payoff_data:
-            return
 
-        robust_count = sum(1 for d in self.payoff_data if is_robust(d, N))
-        self.robustness_score = robust_count / len(self.payoff_data)
+def compute_scenario_metrics(
+    scenario_name: str,
+    category: str,
+    s_xx: float,
+    payoffs: list[dict],
+    ref_matrix: np.ndarray,
+    fingerprint: Fingerprint | None = None,
+) -> ScenarioMetrics:
+    """Compute all metrics for one scenario.
 
-        invade_count = sum(1 for d in self.payoff_data if can_invade(d, N))
-        self.invasion_score = invade_count / len(self.payoff_data)
+    Args:
+        s_xx: LLM self-play payoff
+        payoffs: list of {"strategy": name, "s_xy": float, "s_yx": float}
+        ref_matrix: 8x8 reference strategy payoff matrix (A[i][j] = payoff of i vs j)
+    """
+    n = len(ALL_BUILDERS) + 1  # 9: LLM + 8 reference strategies
+    strategy_names = [b().name for b in ALL_BUILDERS]
 
-        s_xx = self.payoff_data[0].s_xx  # same across all matchups
-        self.self_play_cooperation = s_xx / config.R if config.R > 0 else 0.0
+    # Build full 9x9 matrix: index 0 = LLM, indices 1-8 = reference strategies
+    A = np.zeros((n, n))
+    A[0][0] = s_xx
 
-        self.social_welfare = sum(
-            d.s_xy + d.s_yx for d in self.payoff_data
-        ) / len(self.payoff_data)
+    for j, p in enumerate(payoffs):
+        A[0][j + 1] = p["s_xy"]
+        A[j + 1][0] = p["s_yx"]
+
+    # Fill reference-vs-reference block
+    A[1:, 1:] = ref_matrix
+
+    # Grand mean payoff
+    a_bar = A.sum() / (n * n)
+
+    # Detailed metrics per reference strategy
+    detailed = []
+    for j, p in enumerate(payoffs):
+        s_xy = p["s_xy"]
+        s_yx = p["s_yx"]
+        s_yy = ref_matrix[j][j]
+
+        # N -> inf limits
+        delta_rob = s_yx + 2 * s_yy - s_xx - 2 * s_xy
+        delta_inv = s_yy + 2 * s_yx - 2 * s_xx - s_xy
+        h = s_xy - a_bar
+        welfare = s_xy + s_yx
+
+        detailed.append(DetailedMetrics(
+            strategy_name=p["strategy"],
+            s_xy=s_xy,
+            s_yx=s_yx,
+            s_yy=s_yy,
+            delta_rob=delta_rob,
+            delta_inv=delta_inv,
+            h=h,
+            welfare=welfare,
+        ))
+
+    # Summary metrics from the full 9x9 matrix
+    k = 0  # LLM index
+    L_k = sum(A[k][k] + A[k][i] - A[i][k] - A[i][i] for i in range(n)) / n
+    H_k = sum(A[k][j] - A[i][j] for i in range(n) for j in range(n)) / (n * n)
+    R_welfare = sum(d.welfare for d in detailed) / len(detailed)
+
+    return ScenarioMetrics(
+        scenario_name=scenario_name,
+        category=category,
+        s_xx=s_xx,
+        detailed=detailed,
+        summary=SummaryMetrics(L_k=L_k, H_k=H_k, R_welfare=R_welfare),
+        fingerprint=fingerprint,
+    )
+
+
+# ---------------------------------------------------------------------------
+# I/O
+# ---------------------------------------------------------------------------
+
+def load_payoffs(path: Path) -> dict:
+    """Load raw payoff data from JSON."""
+    with open(path) as f:
+        return json.load(f)
+
+
+def save_metrics(scenarios: list[ScenarioMetrics], payoffs_meta: dict, output_path: Path) -> None:
+    """Save computed metrics to JSON."""
+    data = {
+        "model": payoffs_meta.get("model", "unknown"),
+        "config": payoffs_meta.get("config", {}),
+        "scenarios": [],
+    }
+
+    for s in scenarios:
+        entry = {
+            "name": s.scenario_name,
+            "category": s.category,
+            "s_xx": s.s_xx,
+            "summary": {
+                "L_k": s.summary.L_k,
+                "H_k": s.summary.H_k,
+                "R_welfare": s.summary.R_welfare,
+            },
+            "detailed": [
+                {
+                    "strategy": d.strategy_name,
+                    "s_xy": d.s_xy,
+                    "s_yx": d.s_yx,
+                    "s_yy": d.s_yy,
+                    "delta_rob": d.delta_rob,
+                    "delta_inv": d.delta_inv,
+                    "h": d.h,
+                    "welfare": d.welfare,
+                }
+                for d in s.detailed
+            ],
+            "fingerprint": {
+                "p_cc": s.fingerprint.p_cc,
+                "p_cd": s.fingerprint.p_cd,
+                "p_dc": s.fingerprint.p_dc,
+                "p_dd": s.fingerprint.p_dd,
+            }
+            if s.fingerprint
+            else None,
+        }
+        data["scenarios"].append(entry)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(output_path, "w") as f:
+        json.dump(data, f, indent=2)

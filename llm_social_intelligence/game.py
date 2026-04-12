@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .strategies import History, Move, Strategy
+from .strategies import History, Move
 
 
 @dataclass
@@ -93,13 +93,3 @@ def run_match(
     result.history_p1 = h1
     result.history_p2 = h2
     return result
-
-
-def compute_self_play_payoff(strategy_cls, config: GameConfig | None = None) -> float:
-    """Compute s_yy analytically for a deterministic strategy, or by simulation."""
-    if config is None:
-        config = GameConfig()
-    s1 = strategy_cls()
-    s2 = strategy_cls()
-    result = run_match(s1, s2, config)
-    return result.avg_payoff_p1

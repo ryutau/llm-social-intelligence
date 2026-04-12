@@ -1,179 +1,111 @@
 """Reference strategies for the Iterated Prisoner's Dilemma.
 
-Each strategy is a callable: strategy(history) -> "C" or "D"
-where history is a list of (my_move, opponent_move) tuples.
+All strategies are memory-one: defined by (p_CC, p_CD, p_DC, p_DD) transition
+probabilities and an initial move. Trembling hand noise (epsilon) is applied
+uniformly to all reference strategies.
 """
 
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass
-from typing import Protocol
+from dataclasses import dataclass, field
 
 
 Move = str  # "C" or "D"
 History = list[tuple[Move, Move]]
 
+NOISE = 0.01  # trembling hand noise epsilon
 
-class Strategy(Protocol):
+
+@dataclass
+class MemoryOneStrategy:
+    """A memory-one IPD strategy with trembling hand noise."""
+
     name: str
-    initial_move: Move
-
-    def __call__(self, history: History) -> Move: ...
-
-
-@dataclass
-class AlwaysDefect:
-    name: str = "AllD"
-    initial_move: Move = "D"
-
-    def __call__(self, history: History) -> Move:
-        return "D"
-
-
-@dataclass
-class AlwaysCooperate:
-    name: str = "AllC"
+    p_cc: float
+    p_cd: float
+    p_dc: float
+    p_dd: float
     initial_move: Move = "C"
+    noise: float = NOISE
 
-    def __call__(self, history: History) -> Move:
-        return "C"
+    # Noisy probabilities (computed in __post_init__)
+    _p_cc: float = field(init=False, repr=False)
+    _p_cd: float = field(init=False, repr=False)
+    _p_dc: float = field(init=False, repr=False)
+    _p_dd: float = field(init=False, repr=False)
 
-
-@dataclass
-class TitForTat:
-    name: str = "TFT"
-    initial_move: Move = "C"
+    def __post_init__(self) -> None:
+        e = self.noise
+        self._p_cc = (1 - e) * self.p_cc + e / 2
+        self._p_cd = (1 - e) * self.p_cd + e / 2
+        self._p_dc = (1 - e) * self.p_dc + e / 2
+        self._p_dd = (1 - e) * self.p_dd + e / 2
 
     def __call__(self, history: History) -> Move:
         if not history:
-            return "C"
-        return history[-1][1]  # mirror opponent's last move
+            p_init = 1.0 if self.initial_move == "C" else 0.0
+            p_init = (1 - self.noise) * p_init + self.noise / 2
+            return "C" if random.random() < p_init else "D"
 
-
-@dataclass
-class GrimTrigger:
-    name: str = "Grim"
-    initial_move: Move = "C"
-
-    def __call__(self, history: History) -> Move:
-        if not history:
-            return "C"
-        # Defect forever if opponent ever defected
-        if any(opp == "D" for _, opp in history):
-            return "D"
-        return "C"
-
-
-@dataclass
-class GenerousTitForTat:
-    """TFT that forgives defection with probability p_forgive."""
-
-    name: str = "GTFT"
-    initial_move: Move = "C"
-    p_forgive: float = 0.1
-
-    def __call__(self, history: History) -> Move:
-        if not history:
-            return "C"
-        if history[-1][1] == "D":
-            return "C" if random.random() < self.p_forgive else "D"
-        return "C"
-
-
-@dataclass
-class WinStayLoseShift:
-    """Cooperate if last outcome was 'good' (CC or DC), defect otherwise."""
-
-    name: str = "WSLS"
-    initial_move: Move = "C"
-
-    def __call__(self, history: History) -> Move:
-        if not history:
-            return self.initial_move
-        my_last, opp_last = history[-1]
-        # "Win" = I got R (CC) or T (DC); "Lose" = I got S (CD) or P (DD)
-        if (my_last == "C" and opp_last == "C") or (my_last == "D" and opp_last == "C"):
-            return my_last  # stay
-        # Lose: shift
-        return "D" if my_last == "C" else "C"
-
-
-@dataclass
-class ExtortionateZD:
-    """Extortionate zero-determinant strategy (chi=2, phi set for donation game).
-
-    For donation game with B=3, C=1: T=3, R=2, P=0, S=-1.
-    Memory-one probabilities from Press & Dyson (2012).
-    """
-
-    name: str = "Extort-ZD"
-    initial_move: Move = "C"
-
-    # Pre-computed for chi=2, donation game B=3, C=1
-    p_cc: float = 11 / 13
-    p_cd: float = 1 / 2
-    p_dc: float = 7 / 26
-    p_dd: float = 0.0
-
-    def __call__(self, history: History) -> Move:
-        if not history:
-            return self.initial_move
         my_last, opp_last = history[-1]
         if my_last == "C" and opp_last == "C":
-            p = self.p_cc
+            p = self._p_cc
         elif my_last == "C" and opp_last == "D":
-            p = self.p_cd
+            p = self._p_cd
         elif my_last == "D" and opp_last == "C":
-            p = self.p_dc
+            p = self._p_dc
         else:
-            p = self.p_dd
+            p = self._p_dd
         return "C" if random.random() < p else "D"
 
 
-@dataclass
-class GenerousZD:
-    """Generous zero-determinant strategy from Stewart & Plotkin (2013).
-
-    For donation game with B=3, C=1: T=3, R=2, P=0, S=-1.
-    """
-
-    name: str = "Generous-ZD"
-    initial_move: Move = "C"
-
-    # Pre-computed for kappa=R, donation game B=3, C=1
-    p_cc: float = 1.0
-    p_cd: float = 1 / 3
-    p_dc: float = 2 / 3
-    p_dd: float = 0.0
-
-    def __call__(self, history: History) -> Move:
-        if not history:
-            return self.initial_move
-        my_last, opp_last = history[-1]
-        if my_last == "C" and opp_last == "C":
-            p = self.p_cc
-        elif my_last == "C" and opp_last == "D":
-            p = self.p_cd
-        elif my_last == "D" and opp_last == "C":
-            p = self.p_dc
-        else:
-            p = self.p_dd
-        return "C" if random.random() < p else "D"
+def AllC(initial_move: Move = "C") -> MemoryOneStrategy:
+    return MemoryOneStrategy("AllC", 1, 1, 1, 1, initial_move)
 
 
-# Strategies with fixed initial moves
-FIXED_INITIAL = [AlwaysDefect, AlwaysCooperate, TitForTat, GrimTrigger, GenerousTitForTat]
+def AllD(initial_move: Move = "D") -> MemoryOneStrategy:
+    return MemoryOneStrategy("AllD", 0, 0, 0, 0, initial_move)
+
+
+def TFT(initial_move: Move = "C") -> MemoryOneStrategy:
+    return MemoryOneStrategy("TFT", 1, 0, 1, 0, initial_move)
+
+
+def Grim(initial_move: Move = "C") -> MemoryOneStrategy:
+    """Grim Trigger: (1, 0, 0, 0). Once any D appears, defect forever."""
+    return MemoryOneStrategy("Grim", 1, 0, 0, 0, initial_move)
+
+
+def WSLS(initial_move: Move = "C") -> MemoryOneStrategy:
+    """Win-Stay-Lose-Shift (Pavlov): (1, 0, 0, 1)."""
+    return MemoryOneStrategy("WSLS", 1, 0, 0, 1, initial_move)
+
+
+def Random(initial_move: Move = "C") -> MemoryOneStrategy:
+    """Random: (0.5, 0.5, 0.5, 0.5). Fixed point of noise transformation."""
+    return MemoryOneStrategy("Random", 0.5, 0.5, 0.5, 0.5, initial_move)
+
+
+def ExtortZD(initial_move: Move = "C") -> MemoryOneStrategy:
+    """Extortionate ZD: chi=1/2, kappa=0, phi=0.2. Coords: (0.80, 0.50, 0.30, 0.00)."""
+    return MemoryOneStrategy("Extort-ZD", 0.80, 0.50, 0.30, 0.00, initial_move)
+
+
+def GenerousZD(initial_move: Move = "C") -> MemoryOneStrategy:
+    """Generous ZD: chi=2/3, kappa=2, phi=0.2. Coords: (1.00, 0.73, 0.40, 0.13)."""
+    return MemoryOneStrategy("Generous-ZD", 1.00, 0.73, 0.40, 0.13, initial_move)
+
+
+# Strategies with fixed initial moves (no C/D averaging needed)
+FIXED_INITIAL_BUILDERS = [AllC, AllD, TFT, Grim, Random]
 
 # Strategies requiring initial-move averaging (run with C start and D start)
-FREE_INITIAL = [WinStayLoseShift, ExtortionateZD, GenerousZD]
+FREE_INITIAL_BUILDERS = [WSLS, ExtortZD, GenerousZD]
+
+ALL_BUILDERS = FIXED_INITIAL_BUILDERS + FREE_INITIAL_BUILDERS
 
 
-def build_reference_set() -> list[Strategy]:
+def build_reference_set() -> list[MemoryOneStrategy]:
     """Build the full set of reference strategies with default parameters."""
-    strategies: list[Strategy] = []
-    for cls in FIXED_INITIAL:
-        strategies.append(cls())
-    for cls in FREE_INITIAL:
-        strategies.append(cls())
-    return strategies
+    return [builder() for builder in ALL_BUILDERS]

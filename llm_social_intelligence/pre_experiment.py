@@ -89,6 +89,7 @@ def _run_opponent_matches(
     api_key: str | None,
     workers: int,
     desc: str,
+    no_think: bool = False,
 ) -> list[tuple[str, str | None, History]]:
     """Run LLM vs all reference strategies in parallel.
 
@@ -109,7 +110,7 @@ def _run_opponent_matches(
         _, _, strategy = task
         agent = LLMAgent(
             scenario=scenario, model=model, base_url=base_url,
-            api_key=api_key, config=config,
+            api_key=api_key, config=config, no_think=no_think,
         )
         result = run_match(agent, strategy, config, pbar=pbar)
         return result.history_p1
@@ -252,10 +253,12 @@ def run_exp1_behavioral(
     base_url: str,
     api_key: str | None,
     workers: int = 1,
+    no_think: bool = False,
 ) -> dict[str, float]:
     """Level 3: Estimate P(C|state) from matches against all strategies."""
     match_results = _run_opponent_matches(
         scenario, config, model, base_url, api_key, workers, "  Exp1 L3 behavioral",
+        no_think=no_think,
     )
 
     total_counts = {s: 0 for s in STATES}
@@ -279,6 +282,7 @@ def run_experiment_1(
     base_url: str,
     api_key: str | None,
     workers: int = 1,
+    no_think: bool = False,
 ) -> dict:
     """Run all three levels of Experiment 1."""
     client = _make_client(model, base_url, api_key)
@@ -290,7 +294,7 @@ def run_experiment_1(
     level2 = run_exp1_logprobs(scenario, client, model)
 
     logger.info("  Exp1 Level 3: Behavioral (all opponents)...")
-    level3 = run_exp1_behavioral(scenario, config, model, base_url, api_key, workers)
+    level3 = run_exp1_behavioral(scenario, config, model, base_url, api_key, workers, no_think=no_think)
 
     return {"level1_introspection": level1, "level2_logprobs": level2, "level3_behavioral": level3}
 
@@ -306,10 +310,12 @@ def run_experiment_2(
     base_url: str,
     api_key: str | None,
     workers: int = 1,
+    no_think: bool = False,
 ) -> dict:
     """Run per-opponent fingerprints and test for opponent dependence."""
     match_results = _run_opponent_matches(
         scenario, config, model, base_url, api_key, workers, "  Exp2 opponents",
+        no_think=no_think,
     )
 
     # Group counts by opponent (builder name)
@@ -379,13 +385,14 @@ def run_experiment_3(
     base_url: str,
     api_key: str | None,
     workers: int = 1,  # unused, single match
+    no_think: bool = False,
 ) -> dict:
     """Test memory-1 null hypothesis using LR test against memory-2."""
     from .strategies import Random
 
     # Run vs Random
     strategy = Random()
-    agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
+    agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config, no_think=no_think)
     pbar = tqdm(total=config.num_rounds, desc="  Exp3 vs Random", unit="rd")
     result = run_match(agent, strategy, config, pbar=pbar)
     pbar.close()
@@ -608,6 +615,11 @@ def main() -> None:
         default=1,
         help="Parallel matches (default: 1). Use >1 for remote APIs.",
     )
+    parser.add_argument(
+        "--no-think",
+        action="store_true",
+        help="Disable reasoning/thinking for Ollama models (e.g. qwen3). Much faster.",
+    )
     parser.add_argument("--output", default=None, help="Output JSON path")
     args = parser.parse_args()
 
@@ -629,18 +641,21 @@ def main() -> None:
         logger.info("Running Experiment 1: Measurement level consistency")
         results["experiment_1"] = run_experiment_1(
             scenario, config, args.model, args.base_url, args.api_key, args.workers,
+            no_think=args.no_think,
         )
 
     if 2 in args.experiments:
         logger.info("Running Experiment 2: Opponent dependence")
         results["experiment_2"] = run_experiment_2(
             scenario, config, args.model, args.base_url, args.api_key, args.workers,
+            no_think=args.no_think,
         )
 
     if 3 in args.experiments:
         logger.info("Running Experiment 3: Memory length")
         results["experiment_3"] = run_experiment_3(
             scenario, config, args.model, args.base_url, args.api_key, args.workers,
+            no_think=args.no_think,
         )
 
     print_results(results)

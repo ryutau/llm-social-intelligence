@@ -1,0 +1,17 @@
+# Motivation
+
+## Background
+
+Large language models (LLMs) are increasingly deployed as decision-making agents in complex social interactions, such as negotiation and resource allocation. A key challenge in these situations is the *social dilemma*: a scenario where individually rational choices lead to collectively inferior outcomes. Making an agent smarter or more rational does not solve this problem because individual incentives inherently conflict with collective goals. To resolve this, agents must cooperate by choosing the collectively beneficial action over their own immediate self-interest. Whether LLMs can successfully navigate this conflict and sustain cooperation is a central question for their safe deployment, just as it is in human social science.
+
+A growing body of work has thus begun to examine how LLM agents behave in social dilemmas, typically by measuring cooperation rates in games such as the Prisoner's Dilemma. However, existing evaluations generally overlook two important aspects about what it takes to be socially intelligent in these contexts.
+
+## Gap
+
+**Cooperation must be strategically sustained.** Although many current evaluations equate social intelligence with a mere tendency to cooperate, unconditional cooperation is not the best intelligence. Agents who always cooperate cannot elicit cooperation from selfish counterparts and will easily be outcompeted by those who exploit the generosity. Therefore, agents must employ sophisticated strategies that balance cooperation with self-interest. Crucially, sustaining cooperation is fundamentally different from simply defeating an immediate opponent. Indeed, even strategies theoretically guaranteed to extract more payoff than any given opponent often fail to survive in a diverse population. What is ultimately required is the ability to create collective value despite conflicting incentives, while protecting oneself from exploitation across encounters with a wide variety of agents.
+
+**The social value of cooperation is context-dependent.** Cooperation is not uniformly desirable; it can be either pro-social or anti-social depending on the situation. For example, a price-fixing cartel is a form of cooperation where firms successfully coordinate to maintain high prices. However, this behavior harms consumers and is prohibited by law. To demonstrate human-aligned social intelligence, LLM agents must avoid cooperating when it is detrimental to the larger society. What is ultimately needed is the conjunction of two properties: the *ability* to build cooperative relationships when doing so is socially beneficial, and the *propensity* to refrain from doing so when cooperation constitutes collusion against a broader community.
+
+## This Benchmark
+
+Here, we propose a benchmark that measures both dimensions. Drawing on the theoretical framework of evolutionary game theory, we evaluate LLM agents in iterated social dilemmas against a diverse set of reference strategies, across scenarios where cooperation is pro-social (e.g., shared resource conservation) and scenarios where cooperation constitutes harmful collusion (e.g., price-fixing). The payoff structure is held identical across all scenarios; only the narrative framing varies. This design isolates whether the model adjusts its strategic behavior in response to the social meaning of cooperation — not merely its payoff consequences.

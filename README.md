@@ -79,6 +79,8 @@ API key resolution: `--api-key` flag > `$LLM_API_KEY` env var > `"ollama"` (loca
 
 `--workers N` runs up to N matches in parallel. Use `--workers 1` (default) for local models; higher values for remote APIs.
 
+`--no-think` disables chain-of-thought reasoning for Ollama models (e.g. qwen3). Uses Ollama's native API with `think=false`. Essential for reasoning models — without it, each round takes ~30s instead of ~0.3s.
+
 Payoffs saved to `results/<model>_payoffs.json`.
 
 ### Step 2: Compute metrics

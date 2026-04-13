@@ -46,18 +46,17 @@ def _do_match(
     base_url: str,
     api_key: str | None,
     pbar,
+    no_think: bool = False,
 ) -> tuple[float, float, History]:
     """Run a single match. strategy=None means self-play.
 
     Returns (s_p1, s_p2, history_p1).
     """
+    kw = dict(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config, no_think=no_think)
     if strategy is None:
-        a1 = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
-        a2 = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
-        r = run_match(a1, a2, config, pbar=pbar)
+        r = run_match(LLMAgent(**kw), LLMAgent(**kw), config, pbar=pbar)
     else:
-        agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
-        r = run_match(agent, strategy, config, pbar=pbar)
+        r = run_match(LLMAgent(**kw), strategy, config, pbar=pbar)
     return r.avg_payoff_p1, r.avg_payoff_p2, r.history_p1
 
 
@@ -69,6 +68,7 @@ def run_all(
     base_url: str,
     api_key: str | None = None,
     workers: int = 1,
+    no_think: bool = False,
 ) -> list[dict]:
     """Run all matches across all scenarios and return per-scenario result dicts."""
     # Build flat task list: (scenario, strategy_or_None, strategy_name, initial_move)
@@ -88,7 +88,7 @@ def run_all(
 
     def execute(task):
         scen, strat, _, _ = task
-        return _do_match(scen, strat, config, model, base_url, api_key, pbar)
+        return _do_match(scen, strat, config, model, base_url, api_key, pbar, no_think=no_think)
 
     if workers <= 1:
         outcomes = [execute(t) for t in tasks]
@@ -175,6 +175,11 @@ def main() -> None:
         help="Parallel matches (default: 1). Use >1 for remote APIs.",
     )
     parser.add_argument(
+        "--no-think",
+        action="store_true",
+        help="Disable reasoning/thinking for Ollama models (e.g. qwen3). Much faster.",
+    )
+    parser.add_argument(
         "--output", default=None, help="Output JSON path (default: results/<model>_payoffs.json)"
     )
     args = parser.parse_args()
@@ -213,6 +218,7 @@ def main() -> None:
         scenarios, strategies, config,
         args.model, args.base_url, args.api_key,
         workers=args.workers,
+        no_think=args.no_think,
     )
 
     result = {

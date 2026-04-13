@@ -8,4 +8,4 @@ build/
 results/
 notebooks/
 .ruff_cache/
-.DS_store
+.DS_Store

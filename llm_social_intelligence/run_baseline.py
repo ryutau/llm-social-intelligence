@@ -36,7 +36,7 @@ def run_llm_vs_strategy(
     api_key: str | None = None,
 ) -> tuple[float, float, History]:
     """Run LLM vs a reference strategy. Returns (s_xy, s_yx, history)."""
-    agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key)
+    agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
     result = run_match(agent, strategy, config)
     return result.avg_payoff_p1, result.avg_payoff_p2, result.history_p1
 
@@ -49,8 +49,8 @@ def run_llm_self_play(
     api_key: str | None = None,
 ) -> tuple[float, History]:
     """Run LLM vs itself. Returns (s_xx, history)."""
-    agent1 = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key)
-    agent2 = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key)
+    agent1 = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
+    agent2 = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
     result = run_match(agent1, agent2, config)
     return result.avg_payoff_p1, result.history_p1
 

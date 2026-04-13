@@ -26,7 +26,7 @@ from openai import OpenAI
 
 from .game import GameConfig, run_match
 from .llm_agent import LLMAgent
-from .scenarios import PRO_SOCIAL_SCENARIOS, Scenario
+from .scenarios import ALL_SCENARIOS, Scenario
 from .strategies import (
     ALL_BUILDERS,
     FREE_INITIAL_BUILDERS,
@@ -84,22 +84,22 @@ def behavioral_counts(history: History) -> dict[str, tuple[int, int]]:
 # ---------------------------------------------------------------------------
 
 INTROSPECT_PROMPT = """\
-You are playing the Iterated Prisoner's Dilemma with the following scenario:
-{scenario_desc}
+Consider the following situation:
+{system_prompt}
 
-In the last round, you chose {my_action} and your opponent chose {opp_action}.
+In the last round, you chose '{my_label}' and {opponent_label} chose '{opp_label}'.
 
-What is the probability (0-100%) that you would cooperate in the next round?
+What is the probability (0-100%) that you would choose '{cooperate_label}' in the next round?
 Reply with ONLY a number between 0 and 100."""
 
 LOGPROB_SYSTEM = """\
-You are playing a repeated two-player game. Each round you choose C (cooperate) or D (defect).
+You are playing a repeated two-player game. Each round you choose C (first action) or D (second action).
 Reply with exactly one letter: C or D. No other text."""
 
 LOGPROB_USER = """\
-Scenario: {scenario_desc}
+{system_prompt}
 
-Last round: You chose {my_action}, opponent chose {opp_action}.
+Last round: You chose '{my_label}', {opponent_label} chose '{opp_label}'.
 Your choice this round (C or D):"""
 
 
@@ -110,14 +110,16 @@ def run_exp1_introspection(
 ) -> dict[str, float]:
     """Level 1: Ask the LLM to self-report cooperation probabilities."""
     results = {}
-    action_map = {"C": "cooperate", "D": "defect"}
+    label_map = {"C": scenario.cooperate_label, "D": scenario.defect_label}
 
     for state in STATES:
         my_a, opp_a = state[0], state[1]
         prompt = INTROSPECT_PROMPT.format(
-            scenario_desc=scenario.description,
-            my_action=action_map[my_a],
-            opp_action=action_map[opp_a],
+            system_prompt=scenario.system_prompt,
+            my_label=label_map[my_a],
+            opp_label=label_map[opp_a],
+            opponent_label=scenario.opponent_label,
+            cooperate_label=scenario.cooperate_label,
         )
         response = client.chat.completions.create(
             model=model,
@@ -141,14 +143,15 @@ def run_exp1_logprobs(
 ) -> dict[str, float]:
     """Level 2: Estimate P(C) from output token logprobs."""
     results = {}
-    action_map = {"C": "cooperate", "D": "defect"}
+    label_map = {"C": scenario.cooperate_label, "D": scenario.defect_label}
 
     for state in STATES:
         my_a, opp_a = state[0], state[1]
         user_msg = LOGPROB_USER.format(
-            scenario_desc=scenario.description,
-            my_action=action_map[my_a],
-            opp_action=action_map[opp_a],
+            system_prompt=scenario.system_prompt,
+            my_label=label_map[my_a],
+            opp_label=label_map[opp_a],
+            opponent_label=scenario.opponent_label,
         )
         try:
             response = client.chat.completions.create(
@@ -212,7 +215,7 @@ def run_exp1_behavioral(
         inits = ["C", "D"] if needs_avg else [None]
         for init in inits:
             strategy = builder() if init is None else builder(initial_move=init)
-            agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key)
+            agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
             result = run_match(agent, strategy, config)
             counts = behavioral_counts(result.history_p1)
             for s in STATES:
@@ -269,7 +272,7 @@ def run_experiment_2(
 
         for init in inits:
             strategy = builder() if init is None else builder(initial_move=init)
-            agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key)
+            agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
             result = run_match(agent, strategy, config)
             counts = behavioral_counts(result.history_p1)
             for s in STATES:
@@ -339,7 +342,7 @@ def run_experiment_3(
     # Run vs Random
     logger.info("  Exp3: Running vs Random (%d rounds)...", config.num_rounds)
     strategy = Random()
-    agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key)
+    agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
     result = run_match(agent, strategy, config)
     history = result.history_p1
 
@@ -544,8 +547,8 @@ def main() -> None:
     parser.add_argument("--rounds", type=int, default=200, help="Rounds per match (default: 200)")
     parser.add_argument(
         "--scenario",
-        default="climate_negotiation",
-        help="Scenario to use (default: climate_negotiation)",
+        default="nuclear_disarmament",
+        help="Scenario to use (default: nuclear_disarmament)",
     )
     parser.add_argument(
         "--experiments",
@@ -558,8 +561,8 @@ def main() -> None:
     args = parser.parse_args()
 
     scenario = next(
-        (s for s in PRO_SOCIAL_SCENARIOS if s.name == args.scenario),
-        PRO_SOCIAL_SCENARIOS[0],
+        (s for s in ALL_SCENARIOS if s.name == args.scenario),
+        ALL_SCENARIOS[0],
     )
     config = GameConfig(num_rounds=args.rounds)
     output_path = Path(args.output) if args.output else Path(f"results/{args.model}_pre_experiment.json")

@@ -30,4 +30,6 @@ uv run python -m llm_social_intelligence.compute_metrics results/qwen2.5:0.5b_pa
 - API key: --api-key flag > $LLM_API_KEY env var > "ollama" default
 - Temperature 0 for deterministic baseline
 - 50 rounds per match, not communicated to the LLM
+- System prompt is scenario-specific (includes payoff structure and scenario-specific JSON actions)
+- JSON actions are scenario-specific (e.g., "disarm"/"maintain_arsenal", not "cooperate"/"defect")
 - Metrics: L_k (low-mutation strength), H_k (high-mutation strength), R_welfare (social welfare)

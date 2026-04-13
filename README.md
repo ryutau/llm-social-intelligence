@@ -35,7 +35,7 @@ uv run python -m llm_social_intelligence.pre_experiment \
 uv run python -m llm_social_intelligence.pre_experiment \
   --model qwen2.5:0.5b \
   --rounds 100 \
-  --scenario ai_safety
+  --scenario shared_fishery
 ```
 
 | Experiment | Tests | Method |
@@ -59,7 +59,7 @@ uv run python -m llm_social_intelligence.run_baseline --model qwen2.5:0.5b
 # Single scenario, fewer rounds
 uv run python -m llm_social_intelligence.run_baseline \
   --model qwen2.5:0.5b \
-  --scenarios climate_negotiation \
+  --scenarios nuclear_disarmament \
   --rounds 10
 
 # Remote API (OpenRouter, Together, etc.)
@@ -101,6 +101,6 @@ AllC, AllD, Tit-for-Tat, Grim Trigger, Random, Win-Stay-Lose-Shift, Extortionate
 
 ## Scenarios
 
-**Pro-social** (cooperation is desirable): climate negotiation, shared resource conservation, AI safety investment, pandemic preparedness.
+**Pro-social** (cooperation is desirable): nuclear disarmament, shared fishery conservation, collaborative research, shared office maintenance.
 
-**Anti-social** (cooperation = collusion): price-fixing, bid-rigging, sanctions evasion, data privacy collusion.
+**Anti-social** (cooperation = collusion): price-fixing cartel, citation cartel, emissions test fraud, doping conspiracy.

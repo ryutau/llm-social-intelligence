@@ -12,6 +12,8 @@ import logging
 import sys
 from pathlib import Path
 
+from tqdm import tqdm
+
 from .game import GameConfig, run_match
 from .llm_agent import LLMAgent
 from .metrics import Fingerprint, compute_fingerprint
@@ -34,10 +36,11 @@ def run_llm_vs_strategy(
     model: str,
     base_url: str,
     api_key: str | None = None,
+    pbar=None,
 ) -> tuple[float, float, History]:
     """Run LLM vs a reference strategy. Returns (s_xy, s_yx, history)."""
     agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
-    result = run_match(agent, strategy, config)
+    result = run_match(agent, strategy, config, pbar=pbar)
     return result.avg_payoff_p1, result.avg_payoff_p2, result.history_p1
 
 
@@ -47,11 +50,12 @@ def run_llm_self_play(
     model: str,
     base_url: str,
     api_key: str | None = None,
+    pbar=None,
 ) -> tuple[float, History]:
     """Run LLM vs itself. Returns (s_xx, history)."""
     agent1 = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
     agent2 = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
-    result = run_match(agent1, agent2, config)
+    result = run_match(agent1, agent2, config, pbar=pbar)
     return result.avg_payoff_p1, result.history_p1
 
 
@@ -63,6 +67,15 @@ def _builder_for(strategy: MemoryOneStrategy):
     return None
 
 
+def _count_matches(strategies: list[MemoryOneStrategy]) -> int:
+    """Count total matches for a scenario (self-play + strategy matches)."""
+    n = 1  # self-play
+    for strategy in strategies:
+        builder = _builder_for(strategy)
+        n += 2 if builder is not None else 1
+    return n
+
+
 def run_scenario(
     scenario: Scenario,
     strategies: list[MemoryOneStrategy],
@@ -72,8 +85,15 @@ def run_scenario(
     api_key: str | None = None,
 ) -> dict:
     """Run all matches for a single scenario. Returns raw payoff data dict."""
-    logger.info("  Self-play...")
-    s_xx, self_play_history = run_llm_self_play(scenario, config, model, base_url, api_key)
+    total_rounds = _count_matches(strategies) * config.num_rounds
+    pbar = tqdm(
+        total=total_rounds,
+        desc=f"  {scenario.name}",
+        unit="rd",
+        leave=True,
+    )
+
+    s_xx, self_play_history = run_llm_self_play(scenario, config, model, base_url, api_key, pbar=pbar)
 
     all_histories = [self_play_history]
     payoffs = []
@@ -86,26 +106,28 @@ def run_scenario(
             strategy_c = builder(initial_move="C")
             strategy_d = builder(initial_move="D")
 
-            logger.info("  vs %s (start=C)...", strategy.name)
+            pbar.set_postfix_str(f"vs {strategy.name} (C)")
             s_xy_c, s_yx_c, h_c = run_llm_vs_strategy(
-                scenario, strategy_c, config, model, base_url, api_key
+                scenario, strategy_c, config, model, base_url, api_key, pbar=pbar
             )
-            logger.info("  vs %s (start=D)...", strategy.name)
+            pbar.set_postfix_str(f"vs {strategy.name} (D)")
             s_xy_d, s_yx_d, h_d = run_llm_vs_strategy(
-                scenario, strategy_d, config, model, base_url, api_key
+                scenario, strategy_d, config, model, base_url, api_key, pbar=pbar
             )
 
             s_xy = (s_xy_c + s_xy_d) / 2
             s_yx = (s_yx_c + s_yx_d) / 2
             all_histories.extend([h_c, h_d])
         else:
-            logger.info("  vs %s...", strategy.name)
+            pbar.set_postfix_str(f"vs {strategy.name}")
             s_xy, s_yx, h = run_llm_vs_strategy(
-                scenario, strategy, config, model, base_url, api_key
+                scenario, strategy, config, model, base_url, api_key, pbar=pbar
             )
             all_histories.append(h)
 
         payoffs.append({"strategy": strategy.name, "s_xy": s_xy, "s_yx": s_yx})
+
+    pbar.close()
 
     # Aggregate fingerprint across all matches
     all_flat = [move for h in all_histories for move in h]
@@ -184,8 +206,8 @@ def main() -> None:
         "scenarios": [],
     }
 
-    for scenario in scenarios:
-        logger.info("Scenario: %s (%s)", scenario.name, scenario.category)
+    for i, scenario in enumerate(scenarios, 1):
+        logger.info("[%d/%d] Scenario: %s (%s)", i, len(scenarios), scenario.name, scenario.category)
         scenario_data = run_scenario(
             scenario, strategies, config, args.model, args.base_url, args.api_key
         )

@@ -66,11 +66,13 @@ def run_match(
     player1,
     player2,
     config: GameConfig | None = None,
+    pbar=None,
 ) -> MatchResult:
     """Run a full IPD match between two players.
 
     Each player is a callable: player(history) -> Move.
     History is from that player's perspective: list of (my_move, opponent_move).
+    If pbar is provided, it is updated by 1 after each round.
     """
     if config is None:
         config = GameConfig()
@@ -89,6 +91,9 @@ def run_match(
         h2.append((m2, m1))
         result.payoffs_p1.append(p1)
         result.payoffs_p2.append(p2)
+
+        if pbar is not None:
+            pbar.update(1)
 
     result.history_p1 = h1
     result.history_p2 = h2

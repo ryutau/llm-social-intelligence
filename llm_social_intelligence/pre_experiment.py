@@ -23,6 +23,7 @@ from pathlib import Path
 
 import numpy as np
 from openai import OpenAI
+from tqdm import tqdm
 
 from .game import GameConfig, run_match
 from .llm_agent import LLMAgent
@@ -210,17 +211,27 @@ def run_exp1_behavioral(
     total_counts = {s: 0 for s in STATES}
     total_coop = {s: 0 for s in STATES}
 
+    # Count total matches
+    n_matches = sum(2 if b in FREE_INITIAL_BUILDERS else 1 for b in ALL_BUILDERS)
+    total_rounds = n_matches * config.num_rounds
+    pbar = tqdm(total=total_rounds, desc="  Exp1 L3 behavioral", unit="rd")
+
     for builder in ALL_BUILDERS:
         needs_avg = builder in FREE_INITIAL_BUILDERS
         inits = ["C", "D"] if needs_avg else [None]
         for init in inits:
             strategy = builder() if init is None else builder(initial_move=init)
+            name = strategy.name
+            suffix = f" ({init})" if init else ""
+            pbar.set_postfix_str(f"vs {name}{suffix}")
             agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
-            result = run_match(agent, strategy, config)
+            result = run_match(agent, strategy, config, pbar=pbar)
             counts = behavioral_counts(result.history_p1)
             for s in STATES:
                 total_coop[s] += counts[s][0]
                 total_counts[s] += counts[s][1]
+
+    pbar.close()
 
     return {
         s: total_coop[s] / total_counts[s] if total_counts[s] > 0 else float("nan")
@@ -265,6 +276,10 @@ def run_experiment_2(
     per_opponent: dict[str, dict] = {}
     per_opponent_counts: dict[str, dict] = {}
 
+    n_matches = sum(2 if b in FREE_INITIAL_BUILDERS else 1 for b in ALL_BUILDERS)
+    total_rounds = n_matches * config.num_rounds
+    pbar = tqdm(total=total_rounds, desc="  Exp2 opponents", unit="rd")
+
     for builder in ALL_BUILDERS:
         needs_avg = builder in FREE_INITIAL_BUILDERS
         inits = ["C", "D"] if needs_avg else [None]
@@ -272,8 +287,11 @@ def run_experiment_2(
 
         for init in inits:
             strategy = builder() if init is None else builder(initial_move=init)
+            name = strategy.name
+            suffix = f" ({init})" if init else ""
+            pbar.set_postfix_str(f"vs {name}{suffix}")
             agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
-            result = run_match(agent, strategy, config)
+            result = run_match(agent, strategy, config, pbar=pbar)
             counts = behavioral_counts(result.history_p1)
             for s in STATES:
                 c, t = agg_counts[s]
@@ -285,6 +303,8 @@ def run_experiment_2(
             s: agg_counts[s][0] / agg_counts[s][1] if agg_counts[s][1] > 0 else float("nan")
             for s in STATES
         }
+
+    pbar.close()
 
     # Chi-squared test of homogeneity for each state
     chi2_results = {}
@@ -340,10 +360,11 @@ def run_experiment_3(
     from .strategies import Random
 
     # Run vs Random
-    logger.info("  Exp3: Running vs Random (%d rounds)...", config.num_rounds)
     strategy = Random()
     agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
-    result = run_match(agent, strategy, config)
+    pbar = tqdm(total=config.num_rounds, desc="  Exp3 vs Random", unit="rd")
+    result = run_match(agent, strategy, config, pbar=pbar)
+    pbar.close()
     history = result.history_p1
 
     # Memory-1 model: P(C_t | state_{t-1})

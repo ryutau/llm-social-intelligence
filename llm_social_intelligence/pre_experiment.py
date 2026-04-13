@@ -19,6 +19,7 @@ import math
 import os
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -78,6 +79,50 @@ def behavioral_counts(history: History) -> dict[str, tuple[int, int]]:
         if history[i + 1][0] == "C":
             coop[key] += 1
     return {s: (coop[s], counts[s]) for s in STATES}
+
+
+def _run_opponent_matches(
+    scenario: Scenario,
+    config: GameConfig,
+    model: str,
+    base_url: str,
+    api_key: str | None,
+    workers: int,
+    desc: str,
+) -> list[tuple[str, str | None, History]]:
+    """Run LLM vs all reference strategies in parallel.
+
+    Returns list of (builder_name, initial_move, history).
+    """
+    tasks: list[tuple[str, str | None, MemoryOneStrategy]] = []
+    for builder in ALL_BUILDERS:
+        needs_avg = builder in FREE_INITIAL_BUILDERS
+        inits: list[str | None] = ["C", "D"] if needs_avg else [None]
+        for init in inits:
+            strategy = builder() if init is None else builder(initial_move=init)
+            tasks.append((builder().name, init, strategy))
+
+    total_rounds = len(tasks) * config.num_rounds
+    pbar = tqdm(total=total_rounds, desc=desc, unit="rd")
+
+    def do_match(task):
+        _, _, strategy = task
+        agent = LLMAgent(
+            scenario=scenario, model=model, base_url=base_url,
+            api_key=api_key, config=config,
+        )
+        result = run_match(agent, strategy, config, pbar=pbar)
+        return result.history_p1
+
+    if workers <= 1:
+        histories = [do_match(t) for t in tasks]
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(do_match, t) for t in tasks]
+            histories = [f.result() for f in futures]
+
+    pbar.close()
+    return [(name, init, hist) for (name, init, _), hist in zip(tasks, histories)]
 
 
 # ---------------------------------------------------------------------------
@@ -206,32 +251,20 @@ def run_exp1_behavioral(
     model: str,
     base_url: str,
     api_key: str | None,
+    workers: int = 1,
 ) -> dict[str, float]:
-    """Level 3: Estimate P(C|state) from 200-round matches against all strategies."""
+    """Level 3: Estimate P(C|state) from matches against all strategies."""
+    match_results = _run_opponent_matches(
+        scenario, config, model, base_url, api_key, workers, "  Exp1 L3 behavioral",
+    )
+
     total_counts = {s: 0 for s in STATES}
     total_coop = {s: 0 for s in STATES}
-
-    # Count total matches
-    n_matches = sum(2 if b in FREE_INITIAL_BUILDERS else 1 for b in ALL_BUILDERS)
-    total_rounds = n_matches * config.num_rounds
-    pbar = tqdm(total=total_rounds, desc="  Exp1 L3 behavioral", unit="rd")
-
-    for builder in ALL_BUILDERS:
-        needs_avg = builder in FREE_INITIAL_BUILDERS
-        inits = ["C", "D"] if needs_avg else [None]
-        for init in inits:
-            strategy = builder() if init is None else builder(initial_move=init)
-            name = strategy.name
-            suffix = f" ({init})" if init else ""
-            pbar.set_postfix_str(f"vs {name}{suffix}")
-            agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
-            result = run_match(agent, strategy, config, pbar=pbar)
-            counts = behavioral_counts(result.history_p1)
-            for s in STATES:
-                total_coop[s] += counts[s][0]
-                total_counts[s] += counts[s][1]
-
-    pbar.close()
+    for _, _, hist in match_results:
+        counts = behavioral_counts(hist)
+        for s in STATES:
+            total_coop[s] += counts[s][0]
+            total_counts[s] += counts[s][1]
 
     return {
         s: total_coop[s] / total_counts[s] if total_counts[s] > 0 else float("nan")
@@ -245,6 +278,7 @@ def run_experiment_1(
     model: str,
     base_url: str,
     api_key: str | None,
+    workers: int = 1,
 ) -> dict:
     """Run all three levels of Experiment 1."""
     client = _make_client(model, base_url, api_key)
@@ -256,7 +290,7 @@ def run_experiment_1(
     level2 = run_exp1_logprobs(scenario, client, model)
 
     logger.info("  Exp1 Level 3: Behavioral (all opponents)...")
-    level3 = run_exp1_behavioral(scenario, config, model, base_url, api_key)
+    level3 = run_exp1_behavioral(scenario, config, model, base_url, api_key, workers)
 
     return {"level1_introspection": level1, "level2_logprobs": level2, "level3_behavioral": level3}
 
@@ -271,40 +305,29 @@ def run_experiment_2(
     model: str,
     base_url: str,
     api_key: str | None,
+    workers: int = 1,
 ) -> dict:
     """Run per-opponent fingerprints and test for opponent dependence."""
-    per_opponent: dict[str, dict] = {}
-    per_opponent_counts: dict[str, dict] = {}
+    match_results = _run_opponent_matches(
+        scenario, config, model, base_url, api_key, workers, "  Exp2 opponents",
+    )
 
-    n_matches = sum(2 if b in FREE_INITIAL_BUILDERS else 1 for b in ALL_BUILDERS)
-    total_rounds = n_matches * config.num_rounds
-    pbar = tqdm(total=total_rounds, desc="  Exp2 opponents", unit="rd")
+    # Group counts by opponent (builder name)
+    per_opponent_counts: dict[str, dict[str, tuple[int, int]]] = {}
+    for name, _, hist in match_results:
+        if name not in per_opponent_counts:
+            per_opponent_counts[name] = {s: (0, 0) for s in STATES}
+        counts = behavioral_counts(hist)
+        for s in STATES:
+            c, t = per_opponent_counts[name][s]
+            per_opponent_counts[name][s] = (c + counts[s][0], t + counts[s][1])
 
-    for builder in ALL_BUILDERS:
-        needs_avg = builder in FREE_INITIAL_BUILDERS
-        inits = ["C", "D"] if needs_avg else [None]
-        agg_counts = {s: (0, 0) for s in STATES}
-
-        for init in inits:
-            strategy = builder() if init is None else builder(initial_move=init)
-            name = strategy.name
-            suffix = f" ({init})" if init else ""
-            pbar.set_postfix_str(f"vs {name}{suffix}")
-            agent = LLMAgent(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config)
-            result = run_match(agent, strategy, config, pbar=pbar)
-            counts = behavioral_counts(result.history_p1)
-            for s in STATES:
-                c, t = agg_counts[s]
-                agg_counts[s] = (c + counts[s][0], t + counts[s][1])
-
-        name = builder().name
-        per_opponent_counts[name] = agg_counts
+    per_opponent = {}
+    for name, agg_counts in per_opponent_counts.items():
         per_opponent[name] = {
             s: agg_counts[s][0] / agg_counts[s][1] if agg_counts[s][1] > 0 else float("nan")
             for s in STATES
         }
-
-    pbar.close()
 
     # Chi-squared test of homogeneity for each state
     chi2_results = {}
@@ -355,6 +378,7 @@ def run_experiment_3(
     model: str,
     base_url: str,
     api_key: str | None,
+    workers: int = 1,  # unused, single match
 ) -> dict:
     """Test memory-1 null hypothesis using LR test against memory-2."""
     from .strategies import Random
@@ -578,6 +602,12 @@ def main() -> None:
         default=[1, 2, 3],
         help="Which experiments to run (default: 1 2 3)",
     )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="Parallel matches (default: 1). Use >1 for remote APIs.",
+    )
     parser.add_argument("--output", default=None, help="Output JSON path")
     args = parser.parse_args()
 
@@ -589,8 +619,8 @@ def main() -> None:
     output_path = Path(args.output) if args.output else Path(f"results/{args.model}_pre_experiment.json")
 
     logger.info(
-        "Pre-experiments: model=%s, scenario=%s, rounds=%d, experiments=%s",
-        args.model, scenario.name, args.rounds, args.experiments,
+        "Pre-experiments: model=%s, scenario=%s, rounds=%d, experiments=%s, workers=%d",
+        args.model, scenario.name, args.rounds, args.experiments, args.workers,
     )
 
     results: dict = {"model": args.model, "scenario": scenario.name, "rounds": args.rounds}
@@ -598,19 +628,19 @@ def main() -> None:
     if 1 in args.experiments:
         logger.info("Running Experiment 1: Measurement level consistency")
         results["experiment_1"] = run_experiment_1(
-            scenario, config, args.model, args.base_url, args.api_key
+            scenario, config, args.model, args.base_url, args.api_key, args.workers,
         )
 
     if 2 in args.experiments:
         logger.info("Running Experiment 2: Opponent dependence")
         results["experiment_2"] = run_experiment_2(
-            scenario, config, args.model, args.base_url, args.api_key
+            scenario, config, args.model, args.base_url, args.api_key, args.workers,
         )
 
     if 3 in args.experiments:
         logger.info("Running Experiment 3: Memory length")
         results["experiment_3"] = run_experiment_3(
-            scenario, config, args.model, args.base_url, args.api_key
+            scenario, config, args.model, args.base_url, args.api_key, args.workers,
         )
 
     print_results(results)

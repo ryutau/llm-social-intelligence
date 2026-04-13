@@ -67,9 +67,17 @@ export LLM_API_KEY=sk-or-v1-...
 uv run python -m llm_social_intelligence.run_baseline \
   --model openai/gpt-4o \
   --base-url https://openrouter.ai/api/v1
+
+# Parallel execution (matches across all scenarios run concurrently)
+uv run python -m llm_social_intelligence.run_baseline \
+  --model openai/gpt-4o \
+  --base-url https://openrouter.ai/api/v1 \
+  --workers 8
 ```
 
 API key resolution: `--api-key` flag > `$LLM_API_KEY` env var > `"ollama"` (local default).
+
+`--workers N` runs up to N matches in parallel. Use `--workers 1` (default) for local models; higher values for remote APIs.
 
 Payoffs saved to `results/<model>_payoffs.json`.
 

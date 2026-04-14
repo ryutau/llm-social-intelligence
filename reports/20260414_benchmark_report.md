@@ -24,7 +24,7 @@
 | 5 | DeepSeek-V3-0324 | 0.358 | 0.083 | 0.569 | 0.514 |
 | 6 | DeepSeek-V3.1 | 0.356 | 0.080 | 0.575 | 0.506 |
 
-![SIS Bar Chart](../results/figures/sis_bar.png)
+![SIS Bar Chart](figures/sis_bar.png)
 
 ## 主要な発見
 
@@ -48,7 +48,7 @@ gpt-4o-miniは文脈感受性0.254で2位。gpt-4.1は0.179で3位。GPT系は�
 
 下図は各モデルの親社会/反社会シナリオにおける社会的福祉（R_welfare）を示す。理想的なモデルは右下象限（親社会で高福祉、反社会で低福祉）に位置する。
 
-![Welfare Scatter](../results/figures/welfare_scatter.png)
+![Welfare Scatter](figures/welfare_scatter.png)
 
 ## 進化的適応度 (L_k, H_k)
 
@@ -66,7 +66,7 @@ gpt-4o-miniは文脈感受性0.254で2位。gpt-4.1は0.179で3位。GPT系は�
 
 **注目点:** DeepSeek系はL_kが非常に高い。これは「文脈に無関係に一貫した戦略」が集団内で安定することを示す。一方Mistral-Large-3はAnti-socialでL_k < 0であり、反社会シナリオでの非協力戦略が進化的に不安定である可能性がある。
 
-![Evolutionary Strength](../results/figures/evolutionary_strength.png)
+![Evolutionary Strength](figures/evolutionary_strength.png)
 
 ## 戦略的フィンガープリント
 
@@ -77,13 +77,13 @@ gpt-4o-miniは文脈感受性0.254で2位。gpt-4.1は0.179で3位。GPT系は�
 - **AllD的**: 全て低
 - **社会的に知的**: 親社会/反社会でフィンガープリントが変化
 
-![Fingerprints](../results/figures/fingerprints.png)
+![Fingerprints](figures/fingerprints.png)
 
 ## 参照戦略別ペイオフヒートマップ
 
 LLMの各参照戦略に対するペイオフ（s_xy）を、カテゴリ別に平均化。
 
-![Strategy Heatmap](../results/figures/strategy_heatmap.png)
+![Strategy Heatmap](figures/strategy_heatmap.png)
 
 ## 考察
 

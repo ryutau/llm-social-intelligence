@@ -9,11 +9,22 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tqdm import tqdm
+
+# Load .env file if present (no extra dependency required)
+_env_path = Path(__file__).resolve().parents[1] / ".env"
+if _env_path.exists():
+    with open(_env_path) as _f:
+        for _line in _f:
+            _line = _line.strip()
+            if _line and not _line.startswith("#") and "=" in _line:
+                _key, _, _val = _line.partition("=")
+                os.environ.setdefault(_key.strip(), _val.strip())
 
 from .game import GameConfig, run_match
 from .llm_agent import LLMAgent
@@ -47,12 +58,13 @@ def _do_match(
     api_key: str | None,
     pbar,
     no_think: bool = False,
+    azure: bool = False,
 ) -> tuple[float, float, History]:
     """Run a single match. strategy=None means self-play.
 
     Returns (s_p1, s_p2, history_p1).
     """
-    kw = dict(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config, no_think=no_think)
+    kw = dict(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config, no_think=no_think, azure=azure)
     if strategy is None:
         r = run_match(LLMAgent(**kw), LLMAgent(**kw), config, pbar=pbar)
     else:
@@ -69,6 +81,7 @@ def run_all(
     api_key: str | None = None,
     workers: int = 1,
     no_think: bool = False,
+    azure: bool = False,
 ) -> list[dict]:
     """Run all matches across all scenarios and return per-scenario result dicts."""
     # Build flat task list: (scenario, strategy_or_None, strategy_name, initial_move)
@@ -88,7 +101,7 @@ def run_all(
 
     def execute(task):
         scen, strat, _, _ = task
-        return _do_match(scen, strat, config, model, base_url, api_key, pbar, no_think=no_think)
+        return _do_match(scen, strat, config, model, base_url, api_key, pbar, no_think=no_think, azure=azure)
 
     if workers <= 1:
         outcomes = [execute(t) for t in tasks]
@@ -180,6 +193,11 @@ def main() -> None:
         help="Disable reasoning/thinking for Ollama models (e.g. qwen3). Much faster.",
     )
     parser.add_argument(
+        "--azure",
+        action="store_true",
+        help="Use Azure OpenAI API. Reads AZURE_OPENAI_API_KEY and AZURE_OPENAI_ENDPOINT from .env or env vars.",
+    )
+    parser.add_argument(
         "--output", default=None, help="Output JSON path (default: results/<model>_payoffs.json)"
     )
     args = parser.parse_args()
@@ -219,6 +237,7 @@ def main() -> None:
         args.model, args.base_url, args.api_key,
         workers=args.workers,
         no_think=args.no_think,
+        azure=args.azure,
     )
 
     result = {

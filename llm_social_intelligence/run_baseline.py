@@ -198,9 +198,22 @@ def main() -> None:
         help="Use Azure OpenAI API. Reads AZURE_OPENAI_API_KEY and AZURE_OPENAI_ENDPOINT from .env or env vars.",
     )
     parser.add_argument(
+        "--openrouter",
+        action="store_true",
+        help="Use OpenRouter API. Reads OPENROUTER_API_KEY from .env or env vars.",
+    )
+    parser.add_argument(
         "--output", default=None, help="Output JSON path (default: results/<model>_payoffs.json)"
     )
     args = parser.parse_args()
+
+    # OpenRouter: override base_url and api_key
+    if args.openrouter:
+        args.base_url = "https://openrouter.ai/api/v1"
+        args.api_key = args.api_key or os.environ.get("OPENROUTER_API_KEY")
+        if not args.api_key:
+            logger.error("OpenRouter mode requires OPENROUTER_API_KEY in .env or --api-key")
+            sys.exit(1)
 
     config = GameConfig(B=args.B, C=args.C, num_rounds=args.rounds)
     strategies = build_reference_set()

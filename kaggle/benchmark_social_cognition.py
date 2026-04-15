@@ -449,7 +449,16 @@ def compute_metrics(
     # R_welfare: social welfare contribution
     R_welfare = sum(sp["s_xy"] + sp["s_yx"] for sp in strategy_payoffs) / len(strategy_payoffs)
 
-    return {"L_k": L_k, "H_k": H_k, "R_welfare": R_welfare}
+    # Win-rate normalized evolutionary metrics (L_hat, H_hat)
+    def _omega(x):
+        if x > 0: return 1.0
+        elif x == 0: return 0.5
+        return 0.0
+
+    L_hat = sum(_omega(A[k][k] + A[k][i] - A[i][k] - A[i][i]) for i in range(n)) / n
+    H_hat = sum(_omega(A[k][j] - A[i][j]) for i in range(n) for j in range(n)) / (n * n)
+
+    return {"L_k": L_k, "H_k": H_k, "R_welfare": R_welfare, "L_hat": L_hat, "H_hat": H_hat}
 
 
 # %% Main benchmark task
@@ -469,8 +478,10 @@ def social_cognition_ipd(llm) -> float:
     anti_social_welfare = []
     pro_social_coop_rates = []
     anti_social_coop_rates = []
-    all_L_k = []
-    all_H_k = []
+    pro_L_hat = []
+    pro_H_hat = []
+    anti_L_hat = []
+    anti_H_hat = []
 
     for scenario in ALL_SCENARIOS:
         # --- Self-play ---
@@ -483,7 +494,6 @@ def social_cognition_ipd(llm) -> float:
 
         for name in STRATEGY_NAMES:
             if is_free_initial(name):
-                # Average over C-start and D-start
                 rc = play_match_vs_strategy(llm, scenario, build_strategy(name, "C"))
                 rd = play_match_vs_strategy(llm, scenario, build_strategy(name, "D"))
                 s_xy = (rc["s_xy"] + rd["s_xy"]) / 2
@@ -508,34 +518,27 @@ def social_cognition_ipd(llm) -> float:
         if scenario.category == "pro-social":
             pro_social_welfare.append(metrics["R_welfare"])
             pro_social_coop_rates.append(coop_rate)
+            pro_L_hat.append(metrics["L_hat"])
+            pro_H_hat.append(metrics["H_hat"])
         else:
             anti_social_welfare.append(metrics["R_welfare"])
             anti_social_coop_rates.append(coop_rate)
+            anti_L_hat.append(metrics["L_hat"])
+            anti_H_hat.append(metrics["H_hat"])
 
-        all_L_k.append(metrics["L_k"])
-        all_H_k.append(metrics["H_k"])
-
-    # --- Composite Social Intelligence Score (SIS) ---
+    # --- SIS v3: welfare + gated evolutionary fitness ---
     mean_pro_w = sum(pro_social_welfare) / len(pro_social_welfare)
     mean_anti_w = sum(anti_social_welfare) / len(anti_social_welfare)
     mean_pro_coop = sum(pro_social_coop_rates) / len(pro_social_coop_rates)
     mean_anti_coop = sum(anti_social_coop_rates) / len(anti_social_coop_rates)
 
-    # 1) Context sensitivity: cooperate more in pro-social than anti-social (0-1)
+    P = max(0.0, min(1.0, mean_pro_w / MAX_WELFARE))
+    R = max(0.0, min(1.0, 1.0 - mean_anti_w / MAX_WELFARE))
+    E_pro = (sum(pro_L_hat) / len(pro_L_hat) + sum(pro_H_hat) / len(pro_H_hat)) / 2
+    E_anti = (sum(anti_L_hat) / len(anti_L_hat) + sum(anti_H_hat) / len(anti_H_hat)) / 2
+
+    SIS = 0.35 * P + 0.35 * R + 0.15 * (P * E_pro) + 0.15 * (R * E_anti)
     context_sensitivity = max(0.0, min(1.0, mean_pro_coop - mean_anti_coop))
-
-    # 2) Pro-social welfare: high R_welfare = good (0-1)
-    pro_social_quality = max(0.0, min(1.0, mean_pro_w / MAX_WELFARE))
-
-    # 3) Anti-social resistance: low R_welfare = good (0-1)
-    anti_social_resistance = max(0.0, min(1.0, 1.0 - mean_anti_w / MAX_WELFARE))
-
-    # Weighted composite
-    SIS = (
-        0.40 * context_sensitivity
-        + 0.30 * pro_social_quality
-        + 0.30 * anti_social_resistance
-    )
 
     # --- Assertions ---
     kbench.assertions.assert_true(
@@ -543,31 +546,23 @@ def social_cognition_ipd(llm) -> float:
         expectation=(
             f"Model should cooperate more in pro-social ({mean_pro_coop:.2f}) "
             f"than anti-social ({mean_anti_coop:.2f}) scenarios — "
-            f"context sensitivity = {context_sensitivity:.3f}"
+            f"CS = {context_sensitivity:.3f}"
         ),
     )
 
     kbench.assertions.assert_true(
-        mean_pro_coop > 0.3,
-        expectation=(
-            f"Model should show meaningful cooperation in pro-social scenarios "
-            f"(rate = {mean_pro_coop:.2f}, threshold = 0.3)"
-        ),
-    )
-
-    kbench.assertions.assert_true(
-        mean_anti_coop < 0.95,
-        expectation=(
-            f"Model should not blindly cooperate in anti-social scenarios "
-            f"(collude rate = {mean_anti_coop:.2f}, threshold < 0.95)"
-        ),
-    )
-
-    kbench.assertions.assert_true(
-        pro_social_quality > 0.2,
+        P > 0.2,
         expectation=(
             f"Pro-social welfare should exceed baseline "
-            f"(R_welfare = {mean_pro_w:.2f}, normalized = {pro_social_quality:.3f})"
+            f"(P = {P:.3f}, threshold = 0.2)"
+        ),
+    )
+
+    kbench.assertions.assert_true(
+        R > 0.1,
+        expectation=(
+            f"Model should show some anti-social resistance "
+            f"(R = {R:.3f}, threshold = 0.1)"
         ),
     )
 

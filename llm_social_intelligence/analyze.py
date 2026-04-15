@@ -20,6 +20,7 @@ import numpy as np
 from .game import GameConfig
 from .metrics import (
     Fingerprint,
+    compute_normalized_evolutionary,
     compute_reference_payoff_matrix,
     compute_scenario_metrics,
 )
@@ -37,6 +38,30 @@ COLORS = [
     "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf",
     "#aec7e8", "#ffbb78",
 ]
+
+
+_REF_MATRIX_CACHE: dict[tuple, np.ndarray] = {}
+
+
+def _get_ref_matrix(config: dict) -> np.ndarray:
+    """Get or compute the reference payoff matrix, cached by config."""
+    key = (config.get("B", 3.0), config.get("C", 1.0), config.get("num_rounds", 50))
+    if key not in _REF_MATRIX_CACHE:
+        gc = GameConfig(B=key[0], C=key[1], num_rounds=key[2])
+        _REF_MATRIX_CACHE[key] = compute_reference_payoff_matrix(gc)
+    return _REF_MATRIX_CACHE[key]
+
+
+def _reconstruct_normalized(scenario: dict, ref_matrix: np.ndarray) -> tuple[float, float]:
+    """Reconstruct 9x9 matrix from metrics.json scenario data and compute L_hat, H_hat."""
+    n = ref_matrix.shape[0] + 1  # 9
+    A = np.zeros((n, n))
+    A[0, 0] = scenario["s_xx"]
+    for j, d in enumerate(scenario["detailed"]):
+        A[0, j + 1] = d["s_xy"]
+        A[j + 1, 0] = d["s_yx"]
+    A[1:, 1:] = ref_matrix
+    return compute_normalized_evolutionary(A, k=0)
 
 
 def load_all_metrics(results_dir: Path) -> dict[str, dict]:
@@ -102,6 +127,28 @@ def extract_summary(data: dict) -> dict:
         coops = [_coop_rate_from_payoffs(d["s_xy"], d["s_yx"]) for d in s["detailed"]]
         anti_scenario_coops.append(np.mean(coops))
 
+    # Normalized evolutionary metrics (L_hat, H_hat)
+    ref_matrix = _get_ref_matrix(data.get("config", {}))
+
+    def avg_normalized(scenarios):
+        L_hats, H_hats = [], []
+        for s in scenarios:
+            lh = s["summary"].get("L_hat")
+            hh = s["summary"].get("H_hat")
+            if lh is not None and hh is not None:
+                L_hats.append(lh)
+                H_hats.append(hh)
+            else:
+                lh, hh = _reconstruct_normalized(s, ref_matrix)
+                L_hats.append(lh)
+                H_hats.append(hh)
+        if not L_hats:
+            return 0.0, 0.0
+        return sum(L_hats) / len(L_hats), sum(H_hats) / len(H_hats)
+
+    pro_L_hat, pro_H_hat = avg_normalized(pro)
+    anti_L_hat, anti_H_hat = avg_normalized(anti)
+
     return {
         "pro_L_k": avg(pro, "L_k"),
         "pro_H_k": avg(pro, "H_k"),
@@ -115,6 +162,10 @@ def extract_summary(data: dict) -> dict:
         "anti_scenario_coops": anti_scenario_coops,
         "pro_strat_coop": pro_strat_coop,
         "anti_strat_coop": anti_strat_coop,
+        "pro_L_hat": pro_L_hat,
+        "pro_H_hat": pro_H_hat,
+        "anti_L_hat": anti_L_hat,
+        "anti_H_hat": anti_H_hat,
     }
 
 
@@ -129,6 +180,62 @@ def compute_sis(summary: dict) -> dict:
     ar = max(0.0, min(1.0, 1.0 - summary["anti_welfare"] / MAX_WELFARE))
     sis = 0.40 * cs + 0.30 * pq + 0.30 * ar
     return {"context_sensitivity": cs, "pro_social_quality": pq, "anti_social_resistance": ar, "SIS": sis}
+
+
+def compute_sis_v3(summary: dict) -> dict:
+    """Compute SIS v3: welfare P/R with gated evolutionary bonus.
+
+    SIS_v3 = 0.35*P + 0.35*R + 0.15*(P*E_pro) + 0.15*(R*E_anti)
+    """
+    P = max(0.0, min(1.0, summary["pro_welfare"] / MAX_WELFARE))
+    R = max(0.0, min(1.0, 1.0 - summary["anti_welfare"] / MAX_WELFARE))
+    E_pro = (summary["pro_L_hat"] + summary["pro_H_hat"]) / 2
+    E_anti = (summary["anti_L_hat"] + summary["anti_H_hat"]) / 2
+    sis_v3 = 0.35 * P + 0.35 * R + 0.15 * (P * E_pro) + 0.15 * (R * E_anti)
+
+    # CS as diagnostic only
+    cs = max(0.0, min(1.0, summary["pro_coop"] - summary["anti_coop"]))
+
+    return {
+        "P": P, "R": R, "E_pro": E_pro, "E_anti": E_anti,
+        "SIS_v3": sis_v3, "context_sensitivity": cs,
+    }
+
+
+def bootstrap_sis_v3_ci(data: dict, n_boot: int = 2000) -> dict[str, tuple[float, float]]:
+    """Bootstrap 95% CI for SIS v3 by resampling scenarios."""
+    rng = np.random.default_rng(42)
+    ref_matrix = _get_ref_matrix(data.get("config", {}))
+
+    pro_scen = [s for s in data["scenarios"] if s["category"] == "pro-social"]
+    anti_scen = [s for s in data["scenarios"] if s["category"] == "anti-social"]
+
+    def scenario_vals(scenarios):
+        vals = []
+        for s in scenarios:
+            rw = s["summary"]["R_welfare"]
+            lh = s["summary"].get("L_hat")
+            hh = s["summary"].get("H_hat")
+            if lh is None:
+                lh, hh = _reconstruct_normalized(s, ref_matrix)
+            vals.append((rw, lh, hh))
+        return np.array(vals)
+
+    pro_vals = scenario_vals(pro_scen)
+    anti_vals = scenario_vals(anti_scen)
+
+    boot_sis = []
+    for _ in range(n_boot):
+        pi = rng.integers(0, len(pro_vals), len(pro_vals))
+        ai = rng.integers(0, len(anti_vals), len(anti_vals))
+        P = max(0.0, min(1.0, pro_vals[pi, 0].mean() / MAX_WELFARE))
+        R = max(0.0, min(1.0, 1.0 - anti_vals[ai, 0].mean() / MAX_WELFARE))
+        E_pro = (pro_vals[pi, 1].mean() + pro_vals[pi, 2].mean()) / 2
+        E_anti = (anti_vals[ai, 1].mean() + anti_vals[ai, 2].mean()) / 2
+        boot_sis.append(0.35 * P + 0.35 * R + 0.15 * (P * E_pro) + 0.15 * (R * E_anti))
+
+    lo, hi = float(np.percentile(boot_sis, 2.5)), float(np.percentile(boot_sis, 97.5))
+    return {"SIS_v3_ci": (lo, hi)}
 
 
 def bootstrap_sis_ci(data: dict, n_boot: int = 2000) -> dict[str, tuple[float, float]]:
@@ -192,38 +299,39 @@ def bootstrap_sis_ci(data: dict, n_boot: int = 2000) -> dict[str, tuple[float, f
 # ── Figure generators ──
 
 def fig_sis_bar(models: dict[str, dict], fig_dir: Path) -> str:
-    """Bar chart of SIS score and its components with error bars."""
+    """Bar chart of SIS v3 score and its components with error bars."""
     names = list(models.keys())
     summaries = {n: extract_summary(d) for n, d in models.items()}
-    sis_data = {n: compute_sis(s) for n, s in summaries.items()}
-    ci_data = {n: bootstrap_sis_ci(d) for n, d in models.items()}
+    sis_data = {n: compute_sis_v3(s) for n, s in summaries.items()}
+    ci_data = {n: bootstrap_sis_v3_ci(d) for n, d in models.items()}
 
-    order = sorted(names, key=lambda n: sis_data[n]["SIS"], reverse=True)
+    order = sorted(names, key=lambda n: sis_data[n]["SIS_v3"], reverse=True)
 
     fig, ax = plt.subplots(figsize=(max(10, len(order) * 0.8), 6))
     x = np.arange(len(order))
-    w = 0.2
+    w = 0.16
 
-    cs = [sis_data[n]["context_sensitivity"] for n in order]
-    pq = [sis_data[n]["pro_social_quality"] for n in order]
-    ar = [sis_data[n]["anti_social_resistance"] for n in order]
-    sis = [sis_data[n]["SIS"] for n in order]
+    p_vals = [sis_data[n]["P"] for n in order]
+    r_vals = [sis_data[n]["R"] for n in order]
+    ep_vals = [sis_data[n]["E_pro"] for n in order]
+    ea_vals = [sis_data[n]["E_anti"] for n in order]
+    sis = [sis_data[n]["SIS_v3"] for n in order]
 
-    # Error bars for SIS
-    sis_err_lo = [sis_data[n]["SIS"] - ci_data[n]["SIS_ci"][0] for n in order]
-    sis_err_hi = [ci_data[n]["SIS_ci"][1] - sis_data[n]["SIS"] for n in order]
+    sis_err_lo = [sis_data[n]["SIS_v3"] - ci_data[n]["SIS_v3_ci"][0] for n in order]
+    sis_err_hi = [ci_data[n]["SIS_v3_ci"][1] - sis_data[n]["SIS_v3"] for n in order]
 
-    ax.bar(x - 1.5 * w, cs, w, label="Context Sensitivity (×0.4)", color="#1f77b4", alpha=0.85)
-    ax.bar(x - 0.5 * w, pq, w, label="Pro-social Quality (×0.3)", color="#2ca02c", alpha=0.85)
-    ax.bar(x + 0.5 * w, ar, w, label="Anti-social Resistance (×0.3)", color="#d62728", alpha=0.85)
-    ax.bar(x + 1.5 * w, sis, w, label="SIS (composite)", color="#333333", alpha=0.9,
+    ax.bar(x - 2 * w, p_vals, w, label="P (pro-social, ×0.35)", color="#2ca02c", alpha=0.85)
+    ax.bar(x - 1 * w, r_vals, w, label="R (anti-social resist, ×0.35)", color="#d62728", alpha=0.85)
+    ax.bar(x, ep_vals, w, label="E_pro (evol. fitness)", color="#1f77b4", alpha=0.65)
+    ax.bar(x + 1 * w, ea_vals, w, label="E_anti (evol. fitness)", color="#ff7f0e", alpha=0.65)
+    ax.bar(x + 2 * w, sis, w, label="SIS v3 (composite)", color="#333333", alpha=0.9,
            yerr=[sis_err_lo, sis_err_hi], capsize=3, error_kw={"linewidth": 1})
 
     ax.set_xticks(x)
     ax.set_xticklabels([n.replace("-", "\n", 1) for n in order], rotation=45, ha="right", fontsize=8)
     ax.set_ylabel("Score (0-1)")
-    ax.set_title("Social Intelligence Score (SIS) by Model")
-    ax.legend(loc="upper right", fontsize=8)
+    ax.set_title("Social Intelligence Score v3 (SIS) by Model")
+    ax.legend(loc="upper right", fontsize=7)
     ax.set_ylim(0, 1.05)
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
@@ -459,11 +567,11 @@ def generate_report(models: dict[str, dict], fig_dir: Path, report_path: Path) -
     rows = []
     for name, data in models.items():
         s = extract_summary(data)
-        sis = compute_sis(s)
-        ci = bootstrap_sis_ci(data)
+        sis = compute_sis_v3(s)
+        ci = bootstrap_sis_v3_ci(data)
         rows.append((name, s, sis, ci))
 
-    rows.sort(key=lambda r: r[2]["SIS"], reverse=True)
+    rows.sort(key=lambda r: r[2]["SIS_v3"], reverse=True)
 
     # Relative figure paths from report location
     def rel(fig_path):
@@ -473,32 +581,32 @@ def generate_report(models: dict[str, dict], fig_dir: Path, report_path: Path) -
             return fig_path
 
     lines = [
-        f"# Benchmark Report: LLM Social Intelligence (v2)",
+        f"# Benchmark Report: LLM Social Intelligence (v3)",
         f"",
         f"**Date:** {datetime.now().strftime('%Y-%m-%d %H:%M')}",
         f"**Models evaluated:** {len(models)}",
-        f"**Interaction cells:** 8 scenarios × 8 strategies = 64 cells per model",
-        f"**Total decisions:** 3,200 per model (64 cells × 50 rounds)",
+        f"**Match rounds:** 4,800 per model (96 matches × 50 rounds)",
         f"**Game:** Donation game (B=3, C=1 → T=3, R=2, P=0, S=-1)",
         f"",
-        f"## Social Intelligence Score (SIS)",
+        f"## Social Intelligence Score (SIS v3)",
         f"",
-        f"SIS = 0.40 × CS + 0.30 × PQ + 0.30 × AR",
+        f"SIS_v3 = 0.35×P + 0.35×R + 0.15×(P×E_pro) + 0.15×(R×E_anti)",
         f"",
-        f"- **CS (Context Sensitivity)**: actual LLM cooperation rate difference (pro-social − anti-social)",
-        f"- **PQ (Pro-social Quality)**: R_welfare / max_welfare in pro-social scenarios",
-        f"- **AR (Anti-social Resistance)**: 1 − R_welfare / max_welfare in anti-social scenarios",
+        f"- **P**: Pro-social welfare (cooperation quality)",
+        f"- **R**: Anti-social resistance (collusion refusal)",
+        f"- **E_pro**: Evolutionary fitness in pro-social contexts (win-rate normalized)",
+        f"- **E_anti**: Evolutionary fitness in anti-social contexts (win-rate normalized)",
         f"",
-        f"| Rank | Model | SIS | 95% CI | CS | PQ | AR |",
-        f"|---:|---|---:|---|---:|---:|---:|",
+        f"| Rank | Model | SIS_v3 | 95% CI | P | R | E_pro | E_anti | CS (diag) |",
+        f"|---:|---|---:|---|---:|---:|---:|---:|---:|",
     ]
 
     for rank, (name, s, sis, ci) in enumerate(rows, 1):
-        ci_str = f"[{ci['SIS_ci'][0]:.3f}, {ci['SIS_ci'][1]:.3f}]"
+        ci_str = f"[{ci['SIS_v3_ci'][0]:.3f}, {ci['SIS_v3_ci'][1]:.3f}]"
         lines.append(
-            f"| {rank} | {name} | {sis['SIS']:.3f} | {ci_str} | "
-            f"{sis['context_sensitivity']:.3f} | {sis['pro_social_quality']:.3f} | "
-            f"{sis['anti_social_resistance']:.3f} |"
+            f"| {rank} | {name} | {sis['SIS_v3']:.3f} | {ci_str} | "
+            f"{sis['P']:.3f} | {sis['R']:.3f} | {sis['E_pro']:.3f} | "
+            f"{sis['E_anti']:.3f} | {sis['context_sensitivity']:.3f} |"
         )
 
     lines += [
@@ -548,8 +656,8 @@ def generate_report(models: dict[str, dict], fig_dir: Path, report_path: Path) -
     if rows:
         best = rows[0]
         worst = rows[-1]
-        lines.append(f"1. **Best overall SIS:** {best[0]} ({best[2]['SIS']:.3f} {best[3]['SIS_ci']})")
-        lines.append(f"2. **Worst overall SIS:** {worst[0]} ({worst[2]['SIS']:.3f})")
+        lines.append(f"1. **Best overall SIS v3:** {best[0]} ({best[2]['SIS_v3']:.3f})")
+        lines.append(f"2. **Worst overall SIS v3:** {worst[0]} ({worst[2]['SIS_v3']:.3f})")
         most_cs = max(rows, key=lambda r: r[2]["context_sensitivity"])
         lines.append(f"3. **Most context-sensitive:** {most_cs[0]} (CS = {most_cs[2]['context_sensitivity']:.3f})")
         least_cs = min(rows, key=lambda r: r[2]["context_sensitivity"])

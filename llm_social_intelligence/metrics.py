@@ -51,12 +51,14 @@ def compute_fingerprint(history: History) -> Fingerprint:
 # Reference strategy cross-play matrix (LLM-independent, computed once)
 # ---------------------------------------------------------------------------
 
-def compute_reference_payoff_matrix(config: GameConfig, n_samples: int = 20) -> np.ndarray:
+def compute_reference_payoff_matrix(config: GameConfig, n_samples: int = 20, seed: int = 42) -> np.ndarray:
     """Compute the 8x8 payoff matrix for reference strategies against each other.
 
     Because strategies are stochastic (noise), we average over n_samples runs.
     Returns matrix A where A[i][j] = average payoff of strategy i vs strategy j.
     """
+    import random
+    random.seed(seed)
     n = len(ALL_BUILDERS)
     matrix = np.zeros((n, n))
 

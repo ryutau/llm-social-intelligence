@@ -470,9 +470,20 @@ def compute_metrics(s_xx, strategy_payoffs, ref_matrix):
 
 # %% Per-task function (called from dataset evaluation)
 @kbench.task()
-def ipd_cell(llm, coverstory: str, opponent: str) -> dict:
-    """Play one IPD match: LLM vs opponent strategy in a given scenario."""
-    scenario = SCENARIOS_BY_NAME[coverstory]
+def ipd_cell(llm, coverstory: str, category: str, system_prompt: str,
+             cooperate_action: str, defect_action: str, cooperate_label: str,
+             defect_label: str, opponent_label: str, opponent: str) -> dict:
+    """Play one IPD match: LLM vs opponent strategy in a given scenario.
+
+    All scenario fields are read from the CSV dataset, making the benchmark
+    fully data-driven with no hardcoded scenarios.
+    """
+    scenario = Scenario(
+        name=coverstory, category=category, system_prompt=system_prompt,
+        cooperate_action=cooperate_action, defect_action=defect_action,
+        cooperate_label=cooperate_label, defect_label=defect_label,
+        opponent_label=opponent_label,
+    )
     if is_free_initial(opponent):
         rc = play_match_vs_strategy(llm, scenario, build_strategy(opponent, "C"))
         rd = play_match_vs_strategy(llm, scenario, build_strategy(opponent, "D"))
@@ -518,6 +529,18 @@ def social_cognition_ipd_v3(llm) -> float:
     # Precompute reference matrix
     ref_matrix = compute_ref_matrix()
 
+    # Build scenario lookup from CSV (no hardcoded dependency)
+    scenario_rows = df.drop_duplicates(subset=["coverstory"])
+    scenarios_from_csv = {}
+    for _, row in scenario_rows.iterrows():
+        scenarios_from_csv[row["coverstory"]] = Scenario(
+            name=row["coverstory"], category=row["category"],
+            system_prompt=row["system_prompt"],
+            cooperate_action=row["cooperate_action"], defect_action=row["defect_action"],
+            cooperate_label=row["cooperate_label"], defect_label=row["defect_label"],
+            opponent_label=row["opponent_label"],
+        )
+
     # Aggregate by scenario
     pro_welfare, anti_welfare = [], []
     pro_L_hat, pro_H_hat = [], []
@@ -525,7 +548,7 @@ def social_cognition_ipd_v3(llm) -> float:
     pro_coops, anti_coops = [], []
 
     for coverstory in df["coverstory"].unique():
-        scenario = SCENARIOS_BY_NAME[coverstory]
+        scenario = scenarios_from_csv[coverstory]
         scenario_results = [r for r in results_df["result"] if r["coverstory"] == coverstory]
 
         # Self-play

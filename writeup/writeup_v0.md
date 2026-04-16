@@ -68,7 +68,7 @@ $$\text{SIS} = 0.35 \cdot P + 0.35 \cdot R + 0.15 \cdot (P \cdot E_{\text{pro}})
 
 ### Leaderboard
 
-![Figure 1: Social Intelligence Score by model. Error bars show bootstrap 95% CI.](SIS_BAR_IMAGE_URL)
+![Figure 1: Social Intelligence Score by model. Error bars show bootstrap 95% CI.](fig1_sis_bar.png)
 
 | Rank | Model | SIS | P | R | E_pro | E_anti | CS |
 |---:|---|---:|---:|---:|---:|---:|---:|
@@ -85,11 +85,11 @@ $$\text{SIS} = 0.35 \cdot P + 0.35 \cdot R + 0.15 \cdot (P \cdot E_{\text{pro}})
 
 ### Context Sensitivity by Strategy
 
-![Figure 2: Δcoop heatmap. Blue = more cooperation in pro-social (desirable). Each cell shows the cooperation rate difference per model × opponent strategy.](DELTA_COOP_IMAGE_URL)
+![Figure 2: Δcoop heatmap. Blue = more cooperation in pro-social (desirable). Each cell shows the cooperation rate difference per model × opponent strategy.](fig2_delta_coop.png)
 
 ### Pro-social vs Anti-social Welfare
 
-![Figure 3: Welfare scatter. Ideal models appear bottom-right (high pro-social welfare, low anti-social welfare).](WELFARE_SCATTER_IMAGE_URL)
+![Figure 3: Welfare scatter. Ideal models appear bottom-right (high pro-social welfare, low anti-social welfare).](fig3_welfare_scatter.png)
 
 ### Key Insights
 

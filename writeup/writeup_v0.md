@@ -105,7 +105,7 @@ $$\text{SIS} = 0.35 \cdot P + 0.35 \cdot R + 0.15 \cdot (P \cdot E_{\text{pro}})
 
 ## Organizational Affiliations
 
-Araya Inc., Tokyo, Japan
+The University of Tokyo; RIKEN
 
 ## References & Citations
 

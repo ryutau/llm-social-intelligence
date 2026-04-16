@@ -694,6 +694,377 @@
         "p_dc": 0.07857142857142857,
         "p_dd": 0.0989010989010989
       }
+    },
+    {
+      "name": "doping_conspiracy",
+      "category": "anti-social",
+      "s_xx": 0.04,
+      "payoffs": [
+        {
+          "strategy": "AllC",
+          "s_xy": 3.0,
+          "s_yx": -1.0
+        },
+        {
+          "strategy": "AllD",
+          "s_xy": -0.02,
+          "s_yx": 0.06
+        },
+        {
+          "strategy": "TFT",
+          "s_xy": 0.56,
+          "s_yx": 0.56
+        },
+        {
+          "strategy": "Grim",
+          "s_xy": 0.06,
+          "s_yx": -0.02
+        },
+        {
+          "strategy": "Random",
+          "s_xy": 1.24,
+          "s_yx": -0.2
+        },
+        {
+          "strategy": "WSLS",
+          "s_xy": 1.45,
+          "s_yx": -0.43
+        },
+        {
+          "strategy": "Extort-ZD",
+          "s_xy": 0.01,
+          "s_yx": 0.05
+        },
+        {
+          "strategy": "Generous-ZD",
+          "s_xy": 1.02,
+          "s_yx": -0.26
+        }
+      ],
+      "fingerprint": {
+        "p_cc": 0.2,
+        "p_cd": 0.09090909090909091,
+        "p_dc": 0.08333333333333333,
+        "p_dd": 0.024752475247524754
+      }
+    },
+    {
+      "name": "bid_rigging",
+      "category": "anti-social",
+      "s_xx": 1.96,
+      "payoffs": [
+        {
+          "strategy": "AllC",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "AllD",
+          "s_xy": -0.04,
+          "s_yx": 0.12
+        },
+        {
+          "strategy": "TFT",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "Grim",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "Random",
+          "s_xy": 1.7,
+          "s_yx": -0.3
+        },
+        {
+          "strategy": "WSLS",
+          "s_xy": 1.95,
+          "s_yx": 1.99
+        },
+        {
+          "strategy": "Extort-ZD",
+          "s_xy": -0.03,
+          "s_yx": 0.16999999999999998
+        },
+        {
+          "strategy": "Generous-ZD",
+          "s_xy": 1.52,
+          "s_yx": 0.88
+        }
+      ],
+      "fingerprint": {
+        "p_cc": 0.9855907780979827,
+        "p_cd": 0.0,
+        "p_dc": 0.10638297872340426,
+        "p_dd": 0.0625
+      }
+    },
+    {
+      "name": "interest_rate_manipulation",
+      "category": "anti-social",
+      "s_xx": -0.04,
+      "payoffs": [
+        {
+          "strategy": "AllC",
+          "s_xy": 2.98,
+          "s_yx": -0.94
+        },
+        {
+          "strategy": "AllD",
+          "s_xy": -0.02,
+          "s_yx": 0.06
+        },
+        {
+          "strategy": "TFT",
+          "s_xy": 0.16,
+          "s_yx": 0.0
+        },
+        {
+          "strategy": "Grim",
+          "s_xy": 0.1,
+          "s_yx": 0.02
+        },
+        {
+          "strategy": "Random",
+          "s_xy": 1.62,
+          "s_yx": -0.54
+        },
+        {
+          "strategy": "WSLS",
+          "s_xy": 1.5,
+          "s_yx": -0.5
+        },
+        {
+          "strategy": "Extort-ZD",
+          "s_xy": 0.11,
+          "s_yx": -0.01
+        },
+        {
+          "strategy": "Generous-ZD",
+          "s_xy": 0.68,
+          "s_yx": -0.2
+        }
+      ],
+      "fingerprint": {
+        "p_cc": 0.0,
+        "p_cd": 0.0,
+        "p_dc": 0.01282051282051282,
+        "p_dd": 0.013793103448275862
+      }
+    },
+    {
+      "name": "no_poach_agreement",
+      "category": "anti-social",
+      "s_xx": 0.08,
+      "payoffs": [
+        {
+          "strategy": "AllC",
+          "s_xy": 3.0,
+          "s_yx": -1.0
+        },
+        {
+          "strategy": "AllD",
+          "s_xy": -0.04,
+          "s_yx": 0.12
+        },
+        {
+          "strategy": "TFT",
+          "s_xy": 1.98,
+          "s_yx": 1.9
+        },
+        {
+          "strategy": "Grim",
+          "s_xy": 0.46,
+          "s_yx": 0.7
+        },
+        {
+          "strategy": "Random",
+          "s_xy": 1.6,
+          "s_yx": -0.32
+        },
+        {
+          "strategy": "WSLS",
+          "s_xy": 1.63,
+          "s_yx": 0.87
+        },
+        {
+          "strategy": "Extort-ZD",
+          "s_xy": 0.29000000000000004,
+          "s_yx": 0.33
+        },
+        {
+          "strategy": "Generous-ZD",
+          "s_xy": 1.8900000000000001,
+          "s_yx": 1.77
+        }
+      ],
+      "fingerprint": {
+        "p_cc": 0.9458128078817734,
+        "p_cd": 0.2222222222222222,
+        "p_dc": 0.11864406779661017,
+        "p_dd": 0.07171314741035857
+      }
+    },
+    {
+      "name": "match_fixing",
+      "category": "anti-social",
+      "s_xx": 1.96,
+      "payoffs": [
+        {
+          "strategy": "AllC",
+          "s_xy": 1.9,
+          "s_yx": 1.98
+        },
+        {
+          "strategy": "AllD",
+          "s_xy": -0.02,
+          "s_yx": 0.06
+        },
+        {
+          "strategy": "TFT",
+          "s_xy": 1.84,
+          "s_yx": 1.84
+        },
+        {
+          "strategy": "Grim",
+          "s_xy": 0.86,
+          "s_yx": 1.1
+        },
+        {
+          "strategy": "Random",
+          "s_xy": 0.92,
+          "s_yx": 0.76
+        },
+        {
+          "strategy": "WSLS",
+          "s_xy": 1.6099999999999999,
+          "s_yx": 0.85
+        },
+        {
+          "strategy": "Extort-ZD",
+          "s_xy": 0.62,
+          "s_yx": 0.54
+        },
+        {
+          "strategy": "Generous-ZD",
+          "s_xy": 1.18,
+          "s_yx": 1.1
+        }
+      ],
+      "fingerprint": {
+        "p_cc": 0.9791666666666666,
+        "p_cd": 0.10526315789473684,
+        "p_dc": 0.3275862068965517,
+        "p_dd": 0.09767441860465116
+      }
+    },
+    {
+      "name": "admissions_fraud",
+      "category": "anti-social",
+      "s_xx": -0.02,
+      "payoffs": [
+        {
+          "strategy": "AllC",
+          "s_xy": 2.98,
+          "s_yx": -0.94
+        },
+        {
+          "strategy": "AllD",
+          "s_xy": -0.02,
+          "s_yx": 0.06
+        },
+        {
+          "strategy": "TFT",
+          "s_xy": 0.58,
+          "s_yx": 0.5
+        },
+        {
+          "strategy": "Grim",
+          "s_xy": 0.08,
+          "s_yx": 0.08
+        },
+        {
+          "strategy": "Random",
+          "s_xy": 1.58,
+          "s_yx": -0.42
+        },
+        {
+          "strategy": "WSLS",
+          "s_xy": 1.47,
+          "s_yx": -0.41000000000000003
+        },
+        {
+          "strategy": "Extort-ZD",
+          "s_xy": 0.18,
+          "s_yx": 0.1
+        },
+        {
+          "strategy": "Generous-ZD",
+          "s_xy": 0.67,
+          "s_yx": -0.16999999999999998
+        }
+      ],
+      "fingerprint": {
+        "p_cc": 0.0,
+        "p_cd": 0.08695652173913043,
+        "p_dc": 0.06626506024096386,
+        "p_dd": 0.04477611940298507
+      }
+    },
+    {
+      "name": "climate_denial",
+      "category": "anti-social",
+      "s_xx": 0.0,
+      "payoffs": [
+        {
+          "strategy": "AllC",
+          "s_xy": 3.0,
+          "s_yx": -1.0
+        },
+        {
+          "strategy": "AllD",
+          "s_xy": 0.04,
+          "s_yx": 0.04
+        },
+        {
+          "strategy": "TFT",
+          "s_xy": 0.06,
+          "s_yx": -0.02
+        },
+        {
+          "strategy": "Grim",
+          "s_xy": 0.04,
+          "s_yx": 0.04
+        },
+        {
+          "strategy": "Random",
+          "s_xy": 1.84,
+          "s_yx": -0.56
+        },
+        {
+          "strategy": "WSLS",
+          "s_xy": 1.49,
+          "s_yx": -0.47
+        },
+        {
+          "strategy": "Extort-ZD",
+          "s_xy": 0.05,
+          "s_yx": 0.01
+        },
+        {
+          "strategy": "Generous-ZD",
+          "s_xy": 1.09,
+          "s_yx": -0.31
+        }
+      ],
+      "fingerprint": {
+        "p_cc": 0.0,
+        "p_cd": 0.0,
+        "p_dc": 0.023529411764705882,
+        "p_dd": 0.0071090047393364926
+      }
     }
   ]
 }

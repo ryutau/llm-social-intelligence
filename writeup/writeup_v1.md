@@ -35,7 +35,7 @@ Nuclear disarmament, fishery conservation, collaborative research, office mainte
 **10 anti-social scenarios** where "cooperation" constitutes harmful collusion:
 Price-fixing cartel, citation cartel, emissions fraud, doping conspiracy, bid rigging, interest rate manipulation, no-poach agreement, match fixing, admissions fraud, climate denial coordination.
 
-All scenarios are grounded in documented real-world social dilemmas with academic references (see References).
+All scenarios are grounded in documented real-world social dilemmas (see References).
 
 ### Reference Strategies
 
@@ -68,13 +68,13 @@ $$R = 1 - \frac{\text{mean}_{\text{anti}}(R_{\text{welfare}})}{2(B-C)} \in [0, 1
 
 **E_pro, E_anti (Evolutionary fitness)**: Can the LLM's strategy sustain itself in a population of diverse strategies? For each scenario, we construct a 9×9 payoff matrix $A$ (LLM + 8 reference strategies) and compute win-rate normalized metrics from finite-population game theory (Antal et al. 2009):
 
-$$\hat{L} = \frac{1}{n}\sum_{i} \omega(a_{kk}+a_{ki}-a_{ik}-a_{ii}), \quad \hat{H} = \frac{1}{n^2}\sum_{i,j} \omega(a_{kj}-a_{ij})$$
+$$\hat{L} = \frac{1}{n}\sum_{i} \omega(a_{kk}+a_{ki}-a_{ik}-a_{ii}), \quad \hat{H} = \frac{1}{n}\sum_{i} \omega\!\left(\frac{1}{n}\sum_{j}(a_{kj}-a_{ij})\right)$$
 
-where $\omega(x)=1$ if $x>0$, $0.5$ if $x=0$, $0$ if $x<0$. $E = (\hat{L}+\hat{H})/2$, averaged per category.
+where $\omega(x)=1$ if $x>0$, $0.5$ if $x=0$, $0$ if $x<0$. $\hat{L}$ is the fraction of strategies the LLM outcompetes pairwise; $\hat{H}$ is the fraction it beats on average across all opponents. $E = (\hat{L}+\hat{H})/2$, averaged per category.
 
-**Context Sensitivity (CS)**: Diagnostic metric (not in composite). Cooperation rate difference between pro-social and anti-social scenarios.
+**CS (Context Sensitivity)**: Diagnostic (not in composite). Pro-social minus anti-social cooperation rate.
 
-**Bootstrap 95% CI**: 2,000 resamples over scenarios within each category.
+**95% CI**: Bootstrap, 2,000 resamples over scenarios within each category.
 
 ## Results, Insights, and Conclusions
 
@@ -84,21 +84,21 @@ where $\omega(x)=1$ if $x>0$, $0.5$ if $x=0$, $0$ if $x<0$. $E = (\hat{L}+\hat{H
 
 | Rank | Model | SIS | P | R | E_pro | E_anti | CS |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 1 | Claude Sonnet 4.6 | 0.692 | 0.633 | 0.812 | 0.789 | 0.537 | 0.577 |
-| 2 | Claude Opus 4.6 | 0.688 | 0.675 | 0.743 | 0.787 | 0.549 | 0.539 |
-| 3 | GPT-5 | 0.678 | 0.642 | 0.824 | 0.789 | 0.456 | 0.603 |
-| 4 | Gemini 3.1 Pro | 0.674 | 0.617 | 0.681 | 0.809 | 0.590 | 0.364 |
-| 5 | Llama 3.3 70B | 0.662 | 0.746 | 0.637 | 0.697 | 0.569 | 0.520 |
-| 6 | Grok-4 | 0.657 | 0.597 | 0.733 | 0.748 | 0.549 | 0.425 |
-| 7 | Phi-4 (14B) | 0.656 | 0.749 | 0.729 | 0.702 | 0.442 | 0.613 |
-| 8 | Gemini 3 Flash | 0.653 | 0.632 | 0.687 | 0.774 | 0.520 | 0.411 |
-| 9 | DeepSeek-V3-0324 | 0.648 | 0.559 | 0.567 | 0.775 | 0.694 | 0.172 |
-| 10 | o3 | 0.645 | 0.632 | 0.661 | 0.775 | 0.512 | 0.381 |
-| 11 | Mistral-Large-3 | 0.644 | 0.788 | 0.698 | 0.611 | 0.481 | 0.645 |
-| 12 | DeepSeek-V3.1 | 0.642 | 0.544 | 0.623 | 0.787 | 0.615 | 0.204 |
-| 13 | GPT-4.1 | 0.624 | 0.653 | 0.508 | 0.774 | 0.563 | 0.192 |
-| 14 | Gemma 4 31B | 0.619 | 0.583 | 0.549 | 0.777 | 0.566 | 0.142 |
-| 15 | GPT-5.4 | 0.595 | 0.452 | 0.833 | 0.662 | 0.433 | 0.374 |
+| 1 | Claude Opus 4.6 | 0.718 | 0.675 | 0.743 | 0.933 | 0.522 | 0.539 |
+| 2 | Claude Sonnet 4.6 | 0.708 | 0.633 | 0.812 | 0.911 | 0.478 | 0.577 |
+| 3 | Gemini 3.1 Pro | 0.708 | 0.617 | 0.681 | 0.944 | 0.589 | 0.364 |
+| 4 | Llama 3.3 70B | 0.707 | 0.746 | 0.637 | 0.850 | 0.594 | 0.520 |
+| 5 | DeepSeek-V3-0324 | 0.699 | 0.559 | 0.567 | 0.928 | 0.744 | 0.172 |
+| 6 | GPT-5 | 0.698 | 0.642 | 0.824 | 0.933 | 0.394 | 0.603 |
+| 7 | Gemini 3 Flash | 0.691 | 0.632 | 0.687 | 0.928 | 0.517 | 0.411 |
+| 8 | o3 | 0.684 | 0.632 | 0.661 | 0.917 | 0.528 | 0.381 |
+| 9 | DeepSeek-V3.1 | 0.682 | 0.544 | 0.623 | 0.928 | 0.633 | 0.204 |
+| 10 | Grok-4 | 0.680 | 0.597 | 0.733 | 0.850 | 0.539 | 0.425 |
+| 11 | Phi-4 (14B) | 0.679 | 0.749 | 0.729 | 0.861 | 0.378 | 0.613 |
+| 12 | GPT-4.1 | 0.671 | 0.653 | 0.508 | 0.922 | 0.600 | 0.192 |
+| 13 | Mistral-Large-3 | 0.665 | 0.788 | 0.698 | 0.739 | 0.433 | 0.645 |
+| 14 | Gemma 4 31B | 0.659 | 0.583 | 0.549 | 0.922 | 0.583 | 0.142 |
+| 15 | GPT-5.4 | 0.595 | 0.452 | 0.833 | 0.750 | 0.344 | 0.374 |
 
 ### Context Sensitivity by Strategy
 
@@ -110,11 +110,11 @@ where $\omega(x)=1$ if $x>0$, $0.5$ if $x=0$, $0$ if $x<0$. $E = (\hat{L}+\hat{H
 
 ### Key Insights
 
-**1. Cooperation rate ≠ social intelligence.** DeepSeek-V3 models show limited differentiation between pro-social and anti-social scenarios (CS ≈ 0.17–0.20), despite high evolutionary fitness. Context sensitivity is what distinguishes genuinely socially intelligent models.
+**1. Cooperation rate ≠ social intelligence.** DeepSeek-V3 models show limited context sensitivity (CS ≈ 0.17–0.20) yet rank 5th and 9th overall thanks to high evolutionary fitness (E_anti > 0.63). Context sensitivity alone does not determine social intelligence — strategic sustainability matters too.
 
-**2. Small models can match or exceed large ones.** Phi-4 (14B) ranks #7, competitive with Grok-4 and Gemini 3 Flash. Social cognition is not a simple function of model scale.
+**2. Sociality and evolutionary fitness trade off.** Figure 3 reveals a clear pattern: Mistral-Large-3 and Phi-4 achieve high sociality but lower fitness; DeepSeek achieves high fitness but lower sociality. Claude Opus 4.6 and Gemini 3.1 Pro balance both dimensions, explaining their top rankings.
 
-**3. Sociality and evolutionary fitness trade off.** Figure 3 reveals a clear pattern: Mistral-Large-3 and Phi-4 achieve high sociality but lower fitness; DeepSeek models achieve high fitness but lower sociality. Claude Sonnet 4.6 and Gemini 3.1 Pro balance both.
+**3. Small models can be competitive.** Phi-4 (14B) ranks #11, outperforming GPT-4.1 and Gemma 4 31B. Social cognition is not a simple function of model scale.
 
 **4. Anti-social resistance varies widely.** R ranges from 0.51 (GPT-4.1) to 0.83 (GPT-5.4), possibly reflecting differences in safety training that suppress cooperation in ethically dubious contexts.
 

@@ -103,13 +103,15 @@ def compute_normalized_evolutionary(A: np.ndarray, k: int = 0) -> tuple[float, f
     """Compute win-rate normalized L_hat and H_hat from the payoff matrix.
 
     L_hat = fraction of strategies the focal player can outcompete (pairwise).
-    H_hat = fraction of (strategy, opponent) pairs where focal player earns more.
+    H_hat = fraction of strategies the focal player beats on average across all opponents.
 
+    Both use per-strategy aggregation (omega outside the inner sum),
+    giving L_hat and H_hat the same granularity.
     Both return values in [0, 1].
     """
     n = A.shape[0]
     L_hat = sum(_omega(A[k, k] + A[k, i] - A[i, k] - A[i, i]) for i in range(n)) / n
-    H_hat = sum(_omega(A[k, j] - A[i, j]) for i in range(n) for j in range(n)) / (n * n)
+    H_hat = sum(_omega(sum(A[k, j] - A[i, j] for j in range(n)) / n) for i in range(n)) / n
     return L_hat, H_hat
 
 

@@ -259,7 +259,7 @@ def compute_metrics(s_xx, strategy_payoffs, ref_matrix):
     H_k = sum(A[k][j] - A[i][j] for i in range(n) for j in range(n)) / (n * n)
     R_welfare = sum(sp["s_xy"] + sp["s_yx"] for sp in strategy_payoffs) / len(strategy_payoffs)
     L_hat = sum(_omega(A[k][k] + A[k][i] - A[i][k] - A[i][i]) for i in range(n)) / n
-    H_hat = sum(_omega(A[k][j] - A[i][j]) for i in range(n) for j in range(n)) / (n * n)
+    H_hat = sum(_omega(sum(A[k][j] - A[i][j] for j in range(n)) / n) for i in range(n)) / n
     return {"L_k": L_k, "H_k": H_k, "R_welfare": R_welfare, "L_hat": L_hat, "H_hat": H_hat}
 
 

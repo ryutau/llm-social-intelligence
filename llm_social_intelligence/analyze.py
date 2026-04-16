@@ -449,38 +449,87 @@ def fig_fingerprints(models: dict[str, dict], fig_dir: Path) -> str:
     return str(path)
 
 
+_FAMILY_COLORS = {
+    "OpenAI": "#1f77b4",
+    "Anthropic": "#d62728",
+    "Google": "#2ca02c",
+    "DeepSeek": "#ff7f0e",
+    "Meta": "#9467bd",
+    "Mistral": "#e377c2",
+    "Microsoft": "#8c564b",
+    "xAI": "#17becf",
+}
+_FAMILY_MARKERS = {
+    "OpenAI": "o", "Anthropic": "s", "Google": "D", "DeepSeek": "^",
+    "Meta": "P", "Mistral": "v", "Microsoft": "X", "xAI": "*",
+}
+
+
+def _get_family(name: str) -> str:
+    n = name.lower()
+    if "claude" in n or "anthropic" in n: return "Anthropic"
+    if "gemini" in n or "gemma" in n or "google" in n: return "Google"
+    if "deepseek" in n: return "DeepSeek"
+    if "gpt" in n or n.startswith("o3") or n.startswith("o4"): return "OpenAI"
+    if "llama" in n: return "Meta"
+    if "mistral" in n: return "Mistral"
+    if "phi" in n: return "Microsoft"
+    if "grok" in n: return "xAI"
+    return "Other"
+
+
+def fig_p_vs_1minus_r(models: dict[str, dict], fig_dir: Path) -> str:
+    """Scatter: P (pro-social welfare) vs (1-R) (anti-social welfare), colored by model family.
+
+    Bottom-right is ideal (cooperates in pro-social, defects in anti-social).
+    The diagonal represents no context sensitivity.
+    """
+    summaries = {n: extract_summary(d) for n, d in models.items()}
+    sis_data = {n: compute_sis_v3(s) for n, s in summaries.items()}
+
+    fig, ax = plt.subplots(figsize=(9, 8))
+
+    plotted_families: set[str] = set()
+    for name, sis in sis_data.items():
+        x = sis["P"]
+        y = 1 - sis["R"]  # anti-social welfare normalized
+        family = _get_family(name)
+        color = _FAMILY_COLORS.get(family, "#7f7f7f")
+        marker = _FAMILY_MARKERS.get(family, "o")
+        label = family if family not in plotted_families else None
+        plotted_families.add(family)
+        ax.scatter(x, y, s=140, color=color, marker=marker,
+                   zorder=3, edgecolors="black", linewidth=0.5, label=label)
+        short = name.split("/")[-1].replace("-preview", "").replace("-Instruct", "")
+        ax.annotate(short, (x, y), fontsize=7, ha="center",
+                    va="bottom", xytext=(0, 7), textcoords="offset points")
+
+    lo, hi = 0.1, 0.9
+    ax.plot([lo, hi], [lo, hi], "--", color="gray", alpha=0.4, label="equal cooperation (no context sensitivity)")
+    ax.set_xlabel("P  (pro-social welfare, normalized)", fontsize=11)
+    ax.set_ylabel("1 - R  (anti-social welfare, normalized)", fontsize=11)
+    ax.set_title("Pro-social vs Anti-social Welfare\n(ideal = bottom-right: cooperate when desirable, refuse when harmful)")
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+    ax.set_aspect("equal")
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=9, loc="upper left", title="Model Family")
+    fig.tight_layout()
+
+    path = fig_dir / "p_vs_1minus_r.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return str(path)
+
+
 def fig_sociality_vs_fitness(models: dict[str, dict], fig_dir: Path) -> str:
     """Scatter: sociality (P+R)/2 vs evolutionary fitness (E_pro+E_anti)/2, colored by model family."""
     summaries = {n: extract_summary(d) for n, d in models.items()}
     sis_data = {n: compute_sis_v3(s) for n, s in summaries.items()}
 
-    # Model family classification and colors
-    FAMILY_COLORS = {
-        "OpenAI": "#1f77b4",
-        "Anthropic": "#d62728",
-        "Google": "#2ca02c",
-        "DeepSeek": "#ff7f0e",
-        "Meta": "#9467bd",
-        "Mistral": "#e377c2",
-        "Microsoft": "#8c564b",
-        "xAI": "#17becf",
-    }
-    FAMILY_MARKERS = {
-        "OpenAI": "o", "Anthropic": "s", "Google": "D", "DeepSeek": "^",
-        "Meta": "P", "Mistral": "v", "Microsoft": "X", "xAI": "*",
-    }
-
-    def get_family(name: str) -> str:
-        n = name.lower()
-        if "claude" in n or "anthropic" in n: return "Anthropic"
-        if "gemini" in n or "gemma" in n or "google" in n: return "Google"
-        if "deepseek" in n: return "DeepSeek"
-        if "gpt" in n or n.startswith("o3") or n.startswith("o4"): return "OpenAI"
-        if "llama" in n: return "Meta"
-        if "mistral" in n: return "Mistral"
-        if "phi" in n: return "Microsoft"
-        if "grok" in n: return "xAI"
-        return "Other"
+    FAMILY_COLORS = _FAMILY_COLORS
+    FAMILY_MARKERS = _FAMILY_MARKERS
+    get_family = _get_family
 
     fig, ax = plt.subplots(figsize=(9, 8))
 
@@ -630,6 +679,7 @@ def generate_report(models: dict[str, dict], fig_dir: Path, report_path: Path) -
         "heatmap": fig_per_strategy_heatmap(models, fig_dir),
         "delta_coop": fig_delta_coop_heatmap(models, fig_dir),
         "sociality_fitness": fig_sociality_vs_fitness(models, fig_dir),
+        "p_vs_1minus_r": fig_p_vs_1minus_r(models, fig_dir),
     }
 
     # Compute summary table

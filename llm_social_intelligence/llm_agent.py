@@ -127,7 +127,7 @@ class LLMAgent:
     AZURE_API_VERSION_REASONING = "2024-12-01-preview"
 
     # Reasoning models that don't support temperature
-    REASONING_MODELS = {"o3-mini", "o4-mini", "DeepSeek-R1"}
+    REASONING_MODELS = {"o3-mini", "o4-mini", "o3", "DeepSeek-R1", "gpt-5", "gpt-5.4", "grok-4-20-reasoning"}
 
     def __init__(
         self,

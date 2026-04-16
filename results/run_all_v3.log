@@ -1,0 +1,22 @@
+[09:31:21] Starting Azure chat: gpt-4.1 (workers=8)
+[09:31:21] Starting Azure chat: DeepSeek-V3-0324 (workers=8)
+[09:31:21] Starting Azure chat: DeepSeek-V3.1 (workers=8)
+[09:31:21] Starting Azure chat: Llama-3.3-70B-Instruct (workers=8)
+[09:31:21] Starting Azure chat: Mistral-Large-3 (workers=8)
+[09:31:21] Starting Azure chat: Phi-4 (workers=8)
+[09:31:21] Starting Azure chat: Kimi-K2.5 (workers=8)
+[09:31:21] Starting Azure reasoning: gpt-5 (workers=4)
+[09:31:21] Starting Azure reasoning: gpt-5.4 (workers=4)
+[09:31:21] Starting Azure reasoning: o3 (workers=4)
+[09:31:21] Starting Azure reasoning: grok-4-20-reasoning (workers=4)
+[09:31:21] Starting OpenRouter: anthropic/claude-opus-4.6 (workers=4)
+[09:31:21] Starting OpenRouter: anthropic/claude-sonnet-4.6 (workers=4)
+[09:31:21] Starting OpenRouter: google/gemini-3.1-pro-preview (workers=4)
+[09:31:21] Starting OpenRouter: google/gemini-3-flash-preview (workers=4)
+[09:31:21] Starting OpenRouter: google/gemma-4-31b-it (workers=4)
+[09:31:21] Starting OpenRouter: qwen/qwen3.6-plus (workers=4)
+
+=== All 17 models launched ===
+PIDs: 1292579 1292581 1292583 1292586 1292590 1292594 1292597 1292601 1292605 1292609 1292615 1292622 1292631 1292637 1292647 1292654 1292662
+Waiting for completion...
+

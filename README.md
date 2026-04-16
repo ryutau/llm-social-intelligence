@@ -71,6 +71,12 @@ We evaluated **15 models from 8 providers** (OpenAI, Anthropic, Google, DeepSeek
 
 Points below the diagonal indicate context sensitivity: the model cooperates more when socially desirable than when it would constitute collusion. The bottom-right region is ideal. Every model sits below the diagonal, but the magnitude varies dramatically — Claude and GPT-5 achieve the strongest differentiation, while DeepSeek models sit near the diagonal (close to indiscriminate cooperation).
 
+### Context sensitivity by opponent strategy
+
+![Δcoop heatmap](reports/figures/delta_coop_heatmap.png)
+
+Δcoop = cooperation rate in pro-social − cooperation rate in anti-social scenarios, broken down per opponent strategy. Deeper blue means the model adjusts its behavior more strongly based on context. Notice how Mistral-Large-3 and Phi-4 maintain context sensitivity even against exploitative opponents (Extort-ZD, Random), while DeepSeek and Gemma 4 barely discriminate across contexts — a striking fingerprint of indiscriminate cooperation.
+
 ### Key findings
 
 1. **Cooperation rate ≠ social intelligence.** DeepSeek models are highly cooperative and evolutionarily robust but cooperate similarly in cartels and in climate negotiations.

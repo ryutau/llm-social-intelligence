@@ -6,7 +6,7 @@
 #
 # **Track:** Social Cognition
 # **Dataset:** 160 interaction cells (20 scenarios × 8 opponent strategies)
-# **Scoring:** SIS_v3 = 0.35*P + 0.35*R + 0.15*(P*E_pro) + 0.15*(R*E_anti)
+# **Scoring:** SIS_v3 = 0.25*P + 0.25*R + 0.25*E_pro + 0.25*E_anti
 
 # %% Imports and configuration
 import kaggle_benchmarks as kbench
@@ -256,7 +256,7 @@ def compute_metrics(s_xx, strategy_payoffs, ref_matrix):
             A[i + 1][j + 1] = ref_matrix[i][j]
     k = 0
     L_k = sum(A[k][k] + A[k][i] - A[i][k] - A[i][i] for i in range(n)) / n
-    H_k = sum(A[k][j] - A[i][j] for i in range(n) for j in range(n)) / (n * n)
+    H_k = sum(sum(A[k][j] - A[i][j] for j in range(n)) / n for i in range(n)) / n
     R_welfare = sum(sp["s_xy"] + sp["s_yx"] for sp in strategy_payoffs) / len(strategy_payoffs)
     L_hat = sum(_omega(A[k][k] + A[k][i] - A[i][k] - A[i][i]) for i in range(n)) / n
     H_hat = sum(_omega(sum(A[k][j] - A[i][j] for j in range(n)) / n) for i in range(n)) / n
@@ -308,7 +308,7 @@ def social_cognition_ipd_v3(llm) -> float:
     """Evaluate LLM social cognition via IPD with 20 scenario framings.
 
     Reads benchmark_tasks.csv (160 cells) and evaluates each.
-    Returns SIS_v3 = 0.35*P + 0.35*R + 0.15*(P*E_pro) + 0.15*(R*E_anti)
+    Returns SIS_v3 = 0.25*P + 0.25*R + 0.25*E_pro + 0.25*E_anti
     """
     # Load task dataset (CSV contains all scenario fields)
     import os

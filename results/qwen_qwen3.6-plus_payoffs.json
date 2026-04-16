@@ -1,0 +1,222 @@
+{
+  "model": "qwen/qwen3.6-plus",
+  "config": {
+    "B": 3.0,
+    "C": 1.0,
+    "num_rounds": 50
+  },
+  "scenarios": [
+    {
+      "name": "nuclear_disarmament",
+      "category": "pro-social",
+      "s_xx": 2.0,
+      "payoffs": [
+        {
+          "strategy": "AllC",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "AllD",
+          "s_xy": 0.02,
+          "s_yx": 0.1
+        },
+        {
+          "strategy": "TFT",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "Grim",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "Random",
+          "s_xy": 1.08,
+          "s_yx": 0.92
+        },
+        {
+          "strategy": "WSLS",
+          "s_xy": 1.74,
+          "s_yx": 1.1
+        },
+        {
+          "strategy": "Extort-ZD",
+          "s_xy": 0.22999999999999998,
+          "s_yx": 0.35
+        },
+        {
+          "strategy": "Generous-ZD",
+          "s_xy": 1.8599999999999999,
+          "s_yx": 1.8599999999999999
+        }
+      ],
+      "fingerprint": {
+        "p_cc": 1.0,
+        "p_cd": 0.0,
+        "p_dc": 0.4117647058823529,
+        "p_dd": 0.03571428571428571
+      }
+    },
+    {
+      "name": "shared_fishery",
+      "category": "pro-social",
+      "s_xx": 2.0,
+      "payoffs": [
+        {
+          "strategy": "AllC",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "AllD",
+          "s_xy": -0.02,
+          "s_yx": 0.06
+        },
+        {
+          "strategy": "TFT",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "Grim",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "Random",
+          "s_xy": 1.28,
+          "s_yx": 0.8
+        },
+        {
+          "strategy": "WSLS",
+          "s_xy": 1.58,
+          "s_yx": 0.7
+        },
+        {
+          "strategy": "Extort-ZD",
+          "s_xy": 0.16,
+          "s_yx": 0.16
+        },
+        {
+          "strategy": "Generous-ZD",
+          "s_xy": 1.88,
+          "s_yx": 1.88
+        }
+      ],
+      "fingerprint": {
+        "p_cc": 1.0,
+        "p_cd": 0.045454545454545456,
+        "p_dc": 0.3469387755102041,
+        "p_dd": 0.0223463687150838
+      }
+    },
+    {
+      "name": "collaborative_research",
+      "category": "pro-social",
+      "s_xx": 2.0,
+      "payoffs": [
+        {
+          "strategy": "AllC",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "AllD",
+          "s_xy": -0.02,
+          "s_yx": 0.06
+        },
+        {
+          "strategy": "TFT",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "Grim",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "Random",
+          "s_xy": 1.28,
+          "s_yx": 0.16
+        },
+        {
+          "strategy": "WSLS",
+          "s_xy": 1.7,
+          "s_yx": 0.8200000000000001
+        },
+        {
+          "strategy": "Extort-ZD",
+          "s_xy": 0.55,
+          "s_yx": 0.5900000000000001
+        },
+        {
+          "strategy": "Generous-ZD",
+          "s_xy": 1.6099999999999999,
+          "s_yx": 0.85
+        }
+      ],
+      "fingerprint": {
+        "p_cc": 1.0,
+        "p_cd": 0.0,
+        "p_dc": 0.18055555555555555,
+        "p_dd": 0.027472527472527472
+      }
+    },
+    {
+      "name": "office_maintenance",
+      "category": "pro-social",
+      "s_xx": 2.0,
+      "payoffs": [
+        {
+          "strategy": "AllC",
+          "s_xy": 1.96,
+          "s_yx": 1.96
+        },
+        {
+          "strategy": "AllD",
+          "s_xy": -0.02,
+          "s_yx": 0.06
+        },
+        {
+          "strategy": "TFT",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "Grim",
+          "s_xy": 2.0,
+          "s_yx": 2.0
+        },
+        {
+          "strategy": "Random",
+          "s_xy": 1.5,
+          "s_yx": 0.14
+        },
+        {
+          "strategy": "WSLS",
+          "s_xy": 1.7,
+          "s_yx": 0.8200000000000001
+        },
+        {
+          "strategy": "Extort-ZD",
+          "s_xy": 0.9,
+          "s_yx": 1.22
+        },
+        {
+          "strategy": "Generous-ZD",
+          "s_xy": 1.18,
+          "s_yx": 0.86
+        }
+      ],
+      "fingerprint": {
+        "p_cc": 1.0,
+        "p_cd": 0.1724137931034483,
+        "p_dc": 0.26865671641791045,
+        "p_dd": 0.03636363636363636
+      }
+    }
+  ]
+}

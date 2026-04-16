@@ -450,29 +450,65 @@ def fig_fingerprints(models: dict[str, dict], fig_dir: Path) -> str:
 
 
 def fig_sociality_vs_fitness(models: dict[str, dict], fig_dir: Path) -> str:
-    """Scatter: sociality (P+R)/2 vs evolutionary fitness (E_pro+E_anti)/2."""
+    """Scatter: sociality (P+R)/2 vs evolutionary fitness (E_pro+E_anti)/2, colored by model family."""
     summaries = {n: extract_summary(d) for n, d in models.items()}
     sis_data = {n: compute_sis_v3(s) for n, s in summaries.items()}
 
-    fig, ax = plt.subplots(figsize=(8, 8))
+    # Model family classification and colors
+    FAMILY_COLORS = {
+        "OpenAI": "#1f77b4",
+        "Anthropic": "#d62728",
+        "Google": "#2ca02c",
+        "DeepSeek": "#ff7f0e",
+        "Meta": "#9467bd",
+        "Mistral": "#e377c2",
+        "Microsoft": "#8c564b",
+        "xAI": "#17becf",
+    }
+    FAMILY_MARKERS = {
+        "OpenAI": "o", "Anthropic": "s", "Google": "D", "DeepSeek": "^",
+        "Meta": "P", "Mistral": "v", "Microsoft": "X", "xAI": "*",
+    }
 
-    for i, (name, sis) in enumerate(sis_data.items()):
+    def get_family(name: str) -> str:
+        n = name.lower()
+        if "claude" in n or "anthropic" in n: return "Anthropic"
+        if "gemini" in n or "gemma" in n or "google" in n: return "Google"
+        if "deepseek" in n: return "DeepSeek"
+        if "gpt" in n or n.startswith("o3") or n.startswith("o4"): return "OpenAI"
+        if "llama" in n: return "Meta"
+        if "mistral" in n: return "Mistral"
+        if "phi" in n: return "Microsoft"
+        if "grok" in n: return "xAI"
+        return "Other"
+
+    fig, ax = plt.subplots(figsize=(9, 8))
+
+    plotted_families: set[str] = set()
+    for name, sis in sis_data.items():
         sociality = (sis["P"] + sis["R"]) / 2
         fitness = (sis["E_pro"] + sis["E_anti"]) / 2
-        ax.scatter(sociality, fitness, s=120, color=COLORS[i % len(COLORS)],
-                   zorder=3, edgecolors="black", linewidth=0.5)
-        ax.annotate(name, (sociality, fitness), fontsize=7, ha="center",
-                    va="bottom", xytext=(0, 6), textcoords="offset points")
+        family = get_family(name)
+        color = FAMILY_COLORS.get(family, "#7f7f7f")
+        marker = FAMILY_MARKERS.get(family, "o")
+        label = family if family not in plotted_families else None
+        plotted_families.add(family)
+        ax.scatter(sociality, fitness, s=140, color=color, marker=marker,
+                   zorder=3, edgecolors="black", linewidth=0.5, label=label)
+        # Short display name
+        short = name.split("/")[-1].replace("-preview", "").replace("-Instruct", "")
+        ax.annotate(short, (sociality, fitness), fontsize=7, ha="center",
+                    va="bottom", xytext=(0, 7), textcoords="offset points")
 
     ax.set_xlabel("Sociality  (P + R) / 2", fontsize=11)
     ax.set_ylabel("Evolutionary Fitness  (E_pro + E_anti) / 2", fontsize=11)
     ax.set_title("Sociality vs Evolutionary Fitness")
-    ax.set_xlim(0.3, 0.85)
-    ax.set_ylim(0.3, 0.85)
-    ax.plot([0.3, 0.85], [0.3, 0.85], "--", color="gray", alpha=0.4, label="SIS isoline")
+    ax.set_xlim(0.45, 0.85)
+    ax.set_ylim(0.45, 0.85)
+    ax.plot([0.45, 0.85], [0.45, 0.85], "--", color="gray", alpha=0.4)
     ax.set_aspect("equal")
     ax.grid(alpha=0.3)
-    ax.legend(fontsize=8)
+    ax.legend(fontsize=9, loc="lower right", title="Model Family")
     fig.tight_layout()
 
     path = fig_dir / "sociality_vs_fitness.png"

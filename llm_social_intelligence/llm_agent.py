@@ -198,25 +198,41 @@ class LLMAgent:
         return resp.json().get("message", {}).get("content", "")
 
     def _call_openai(self, messages: list[dict]) -> str:
-        """Call via OpenAI-compatible or Azure OpenAI API."""
+        """Call via OpenAI-compatible or Azure OpenAI API with retry on rate limits."""
+        import time as _time
+
         kwargs: dict = {"model": self.model, "messages": messages}
         if self._is_reasoning:
-            # Reasoning models don't support temperature; use max_completion_tokens
             kwargs["max_completion_tokens"] = 4096
         else:
             kwargs["temperature"] = self.temperature
             kwargs["max_tokens"] = 4096
-        response = self.client.chat.completions.create(**kwargs)
-        msg = response.choices[0].message
-        text = msg.content or ""
 
-        # Reasoning models may leave content empty. Try reasoning field.
-        if not text.strip():
-            reasoning = getattr(msg, "reasoning", None) or getattr(msg, "reasoning_content", None)
-            if reasoning:
-                text = reasoning
+        max_retries = 8
+        for attempt in range(max_retries):
+            try:
+                response = self.client.chat.completions.create(**kwargs)
+                msg = response.choices[0].message
+                text = msg.content or ""
 
-        return text
+                if not text.strip():
+                    reasoning = getattr(msg, "reasoning", None) or getattr(
+                        msg, "reasoning_content", None
+                    )
+                    if reasoning:
+                        text = reasoning
+
+                return text
+            except Exception as e:
+                err_str = str(e)
+                is_rate_limit = "429" in err_str or "RateLimit" in err_str or "rate" in err_str.lower()
+                is_server_error = "500" in err_str or "502" in err_str or "503" in err_str
+                if (is_rate_limit or is_server_error) and attempt < max_retries - 1:
+                    wait = min(2 ** attempt * 5, 120)
+                    logger.warning("Retry %d/%d for %s (wait %ds): %s", attempt + 1, max_retries, self.model, wait, err_str[:100])
+                    _time.sleep(wait)
+                else:
+                    raise
 
     def __call__(self, history: History) -> Move:
         round_num = len(history) + 1

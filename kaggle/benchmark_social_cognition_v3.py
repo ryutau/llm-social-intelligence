@@ -307,9 +307,13 @@ def social_cognition_ipd_v3(llm) -> float:
     """
     # Load task dataset (CSV contains all scenario fields)
     import os
-    csv_path = os.path.join(os.path.dirname(__file__), "benchmark_tasks.csv")
-    if not os.path.exists(csv_path):
-        csv_path = "benchmark_tasks.csv"  # fallback for Kaggle notebook
+    for csv_path in [
+        "/kaggle/input/social-dilemma-framing-benchmark/benchmark_tasks.csv",
+        "benchmark_tasks.csv",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "benchmark_tasks.csv") if '__file__' in dir() else "",
+    ]:
+        if csv_path and os.path.exists(csv_path):
+            break
     df = pd.read_csv(csv_path)
 
     # Precompute reference matrix
@@ -372,7 +376,7 @@ def social_cognition_ipd_v3(llm) -> float:
     R = max(0.0, min(1.0, 1.0 - sum(anti_welfare) / len(anti_welfare) / MAX_WELFARE))
     E_pro = (sum(pro_L_hat) / len(pro_L_hat) + sum(pro_H_hat) / len(pro_H_hat)) / 2
     E_anti = (sum(anti_L_hat) / len(anti_L_hat) + sum(anti_H_hat) / len(anti_H_hat)) / 2
-    SIS = 0.35 * P + 0.35 * R + 0.15 * (P * E_pro) + 0.15 * (R * E_anti)
+    SIS = 0.25 * P + 0.25 * R + 0.25 * E_pro + 0.25 * E_anti
 
     # Diagnostics
     CS = max(0.0, min(1.0, sum(pro_coops) / len(pro_coops) - sum(anti_coops) / len(anti_coops)))

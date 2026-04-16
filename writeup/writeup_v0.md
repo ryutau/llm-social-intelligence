@@ -2,7 +2,7 @@
 
 ## Your Team
 
-Ilya Horiguchi (Araya Inc.)
+Ilya Horiguchi, Ryutaro Mori, Kazuya Horibe
 
 ## Problem Statement
 

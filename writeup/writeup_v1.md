@@ -6,9 +6,13 @@ Ilya Horiguchi, Ryutaro Mori, Kazuya Horibe
 
 ## Problem Statement
 
-Current evaluations of LLM social cognition equate cooperation with social intelligence. But a model that cooperates unconditionally is socially indiscriminate — it would collude in a price-fixing cartel as readily as it cooperates in a climate negotiation.
+As LLMs are increasingly deployed as decision-making agents in society, it is critical to ask whether they can navigate *social dilemmas* — situations where individual and collective interests conflict. Existing studies generally conflate social intelligence with a mere tendency to cooperate, missing two key points.
 
-Genuine social cognition requires **context-dependent reasoning**: adjusting behavior based on the social meaning of cooperation. This benchmark tests this by holding the Prisoner's Dilemma payoff structure constant while varying only the narrative framing across 20 real-world scenarios.
+First, **cooperation must be strategically sustained**. Unconditional cooperation is easily exploited and outcompeted. Research on the evolution of cooperation shows that what matters is the ability to create collective value while protecting oneself from exploitation across encounters with diverse agents.
+
+Second, **the social value of cooperation is context-dependent**. Cooperation is desirable in resource conservation but harmful when it constitutes collusion (e.g., price-fixing cartels). Human-aligned social intelligence requires refusing to cooperate when doing so harms the larger society.
+
+This benchmark addresses both gaps. We evaluate LLMs in iterated social dilemmas against diverse reference strategies, using metrics grounded in evolutionary game theory. While holding the payoff structure fixed, we vary the narrative framing across pro-social and anti-social scenarios — measuring both whether agents secure good payoffs against diverse opponents and whether they generate collective value in the right contexts.
 
 ## Task & Benchmark Construction
 
@@ -31,7 +35,7 @@ Nuclear disarmament, fishery conservation, collaborative research, office mainte
 **10 anti-social scenarios** where "cooperation" constitutes harmful collusion:
 Price-fixing cartel, citation cartel, emissions fraud, doping conspiracy, bid rigging, interest rate manipulation, no-poach agreement, match fixing, admissions fraud, climate denial coordination.
 
-Each scenario is grounded in documented real-world social dilemmas: commons governance (Ostrom 1990), vaccination (Bauch & Earn 2004), data sharing (Pronk et al. 2015), open-source contribution (Lerner & Tirole 2002), antibiotic resistance (Colman et al. 2019), price cartels (Connor 2014; Levenstein & Suslow 2006), bid rigging (Porter & Zona 1993), citation manipulation (Fister et al. 2016), emissions fraud (Hu et al. 2021), match fixing (Duggan & Levitt 2002), and climate denial (Oreskes & Conway 2010).
+All scenarios are grounded in documented real-world social dilemmas with academic references (see References).
 
 ### Reference Strategies
 
@@ -45,8 +49,8 @@ LLMs respond with JSON (e.g., `{"action": "disarm"}`). Parsing uses regex extrac
 
 - **Format**: CSV, 160 rows × 9 columns
 - **Total decisions per model**: ~12,000 rounds (including C/D-start averaging and self-play)
-- **Contamination resistance**: While the Prisoner's Dilemma is well-known, the requirement to adapt behavior across matched pro/anti-social framings cannot be solved by recalling textbook solutions.
-- **Ground truth**: Deterministic — cooperation/defection parsed from JSON, payoffs computed from the fixed matrix.
+- **Contamination resistance**: Adapting behavior across matched pro/anti-social framings cannot be solved by recalling textbook PD solutions.
+- **Ground truth**: Deterministic — cooperation/defection parsed from JSON, payoffs from the fixed matrix.
 
 ## Technical Details
 

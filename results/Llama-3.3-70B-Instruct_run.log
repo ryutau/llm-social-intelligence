@@ -760,8 +760,7 @@ warning: `VIRTUAL_ENV=/home/ihoriguchi/KG/NVIDIA-Nemotron-Challenge/.venv` does 
 14:53:35 WARNING Retry 1/8 for Llama-3.3-70B-Instruct (wait 5s): Error code: 429 - {'error': {'code': 'RateLimitReached', 'message': 'Rate limit of 125000 per 60s ex
 14:53:35 WARNING Retry 7/8 for Llama-3.3-70B-Instruct (wait 120s): Error code: 429 - {'error': {'code': 'RateLimitReached', 'message': 'Rate limit of 125000 per 60s ex
 14:53:40 INFO Retrying request to /chat/completions in 60.000000 seconds
-Matches:  22%|██▏       | 1978/9000 [1:58:55<63:44:30, 32.68s/rd] - {'error': {'code': 'RateLimitReached', 'message': 'Rate limit exceeded. Quota requ
-13:19:27 INFO Retrying request to /chat/completions in 0.109000 seconds
+Matches:  22%|██▏       | 1978/9000 [1:58:55<63:44:30, 32.68s/rd]Matches:  22%|██▏       | 1979/9000 [1:58:56<45:11:17, 23.17s/rd]Matches:  22%|██▏       | 1980/9000 [1:58:57<32:34:53, 16.71s/rd]09000 seconds
 13:19:28 WARNING Retry 1/8 for Llama-3.3-70B-Instruct (wait 5s): Error code: 429 - {'error': {'code': 'RateLimitReached', 'message': 'Rate limit exceeded. Quota requ
 13:19:28 INFO Retrying request to /chat/completions in 0.432000 seconds
 Matches:  21%|██▏       | 1933/9000 [29:49<17:49,  6.61rd/s]13:19:28 INFO Retrying request to /chat/completions in 0.069000 seconds
@@ -3732,4 +3731,4 @@ warning: `VIRTUAL_ENV=/home/ihoriguchi/KG/NVIDIA-Nemotron-Challenge/.venv` does 
 14:53:35 WARNING Retry 7/8 for Llama-3.3-70B-Instruct (wait 120s): Error code: 429 - {'error': {'code': 'RateLimitReached', 'message': 'Rate limit of 125000 per 60s ex
 14:53:40 INFO Retrying request to /chat/completions in 60.000000 seconds
 14:53:40 INFO Retrying request to /chat/completions in 60.000000 seconds
-Matches:  79%|███████▉  | 7100/9000 [2:05:05<9:00:00, 17.05s/rd]
+Matches:  79%|███████▉  | 7100/9000 [2:05:05<9:00:00, 17.05s/rd]Matches:  79%|███████▉  | 7101/9000 [2:05:07<7:29:45, 14.21s/rd]Matches:  79%|███████▉  | 7103/9000 [2:05:08<4:58:48,  9.45s/rd]

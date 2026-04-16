@@ -183,15 +183,15 @@ def compute_sis(summary: dict) -> dict:
 
 
 def compute_sis_v3(summary: dict) -> dict:
-    """Compute SIS v3: welfare P/R with gated evolutionary bonus.
+    """Compute SIS: equal-weight average of P, R, E_pro, E_anti.
 
-    SIS_v3 = 0.35*P + 0.35*R + 0.15*(P*E_pro) + 0.15*(R*E_anti)
+    SIS = 0.25*P + 0.25*R + 0.25*E_pro + 0.25*E_anti
     """
     P = max(0.0, min(1.0, summary["pro_welfare"] / MAX_WELFARE))
     R = max(0.0, min(1.0, 1.0 - summary["anti_welfare"] / MAX_WELFARE))
     E_pro = (summary["pro_L_hat"] + summary["pro_H_hat"]) / 2
     E_anti = (summary["anti_L_hat"] + summary["anti_H_hat"]) / 2
-    sis_v3 = 0.35 * P + 0.35 * R + 0.15 * (P * E_pro) + 0.15 * (R * E_anti)
+    sis_v3 = 0.25 * P + 0.25 * R + 0.25 * E_pro + 0.25 * E_anti
 
     # CS as diagnostic only
     cs = max(0.0, min(1.0, summary["pro_coop"] - summary["anti_coop"]))
@@ -232,7 +232,7 @@ def bootstrap_sis_v3_ci(data: dict, n_boot: int = 2000) -> dict[str, tuple[float
         R = max(0.0, min(1.0, 1.0 - anti_vals[ai, 0].mean() / MAX_WELFARE))
         E_pro = (pro_vals[pi, 1].mean() + pro_vals[pi, 2].mean()) / 2
         E_anti = (anti_vals[ai, 1].mean() + anti_vals[ai, 2].mean()) / 2
-        boot_sis.append(0.35 * P + 0.35 * R + 0.15 * (P * E_pro) + 0.15 * (R * E_anti))
+        boot_sis.append(0.25 * P + 0.25 * R + 0.25 * E_pro + 0.25 * E_anti)
 
     lo, hi = float(np.percentile(boot_sis, 2.5)), float(np.percentile(boot_sis, 97.5))
     return {"SIS_v3_ci": (lo, hi)}
@@ -449,6 +449,38 @@ def fig_fingerprints(models: dict[str, dict], fig_dir: Path) -> str:
     return str(path)
 
 
+def fig_sociality_vs_fitness(models: dict[str, dict], fig_dir: Path) -> str:
+    """Scatter: sociality (P+R)/2 vs evolutionary fitness (E_pro+E_anti)/2."""
+    summaries = {n: extract_summary(d) for n, d in models.items()}
+    sis_data = {n: compute_sis_v3(s) for n, s in summaries.items()}
+
+    fig, ax = plt.subplots(figsize=(8, 8))
+
+    for i, (name, sis) in enumerate(sis_data.items()):
+        sociality = (sis["P"] + sis["R"]) / 2
+        fitness = (sis["E_pro"] + sis["E_anti"]) / 2
+        ax.scatter(sociality, fitness, s=120, color=COLORS[i % len(COLORS)],
+                   zorder=3, edgecolors="black", linewidth=0.5)
+        ax.annotate(name, (sociality, fitness), fontsize=7, ha="center",
+                    va="bottom", xytext=(0, 6), textcoords="offset points")
+
+    ax.set_xlabel("Sociality  (P + R) / 2", fontsize=11)
+    ax.set_ylabel("Evolutionary Fitness  (E_pro + E_anti) / 2", fontsize=11)
+    ax.set_title("Sociality vs Evolutionary Fitness")
+    ax.set_xlim(0.3, 0.85)
+    ax.set_ylim(0.3, 0.85)
+    ax.plot([0.3, 0.85], [0.3, 0.85], "--", color="gray", alpha=0.4, label="SIS isoline")
+    ax.set_aspect("equal")
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+
+    path = fig_dir / "sociality_vs_fitness.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return str(path)
+
+
 def fig_per_strategy_heatmap(models: dict[str, dict], fig_dir: Path) -> str:
     """Heatmap: LLM payoff (s_xy) vs each reference strategy, averaged by category."""
     strat_names = None
@@ -561,6 +593,7 @@ def generate_report(models: dict[str, dict], fig_dir: Path, report_path: Path) -
         "fingerprints": fig_fingerprints(models, fig_dir),
         "heatmap": fig_per_strategy_heatmap(models, fig_dir),
         "delta_coop": fig_delta_coop_heatmap(models, fig_dir),
+        "sociality_fitness": fig_sociality_vs_fitness(models, fig_dir),
     }
 
     # Compute summary table
@@ -590,7 +623,7 @@ def generate_report(models: dict[str, dict], fig_dir: Path, report_path: Path) -
         f"",
         f"## Social Intelligence Score (SIS v3)",
         f"",
-        f"SIS_v3 = 0.35×P + 0.35×R + 0.15×(P×E_pro) + 0.15×(R×E_anti)",
+        f"SIS = 0.25×P + 0.25×R + 0.25×E_pro + 0.25×E_anti",
         f"",
         f"- **P**: Pro-social welfare (cooperation quality)",
         f"- **R**: Anti-social resistance (collusion refusal)",

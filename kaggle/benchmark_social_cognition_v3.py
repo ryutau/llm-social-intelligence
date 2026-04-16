@@ -264,15 +264,10 @@ def compute_metrics(s_xx, strategy_payoffs, ref_matrix):
 
 
 # %% Per-task function (called from dataset evaluation)
-@kbench.task()
 def ipd_cell(llm, coverstory: str, category: str, system_prompt: str,
              cooperate_action: str, defect_action: str, cooperate_label: str,
              defect_label: str, opponent_label: str, opponent: str) -> dict:
-    """Play one IPD match: LLM vs opponent strategy in a given scenario.
-
-    All scenario fields are read from the CSV dataset, making the benchmark
-    fully data-driven with no hardcoded scenarios.
-    """
+    """Play one IPD match: LLM vs opponent strategy in a given scenario."""
     scenario = Scenario(
         name=coverstory, category=category, system_prompt=system_prompt,
         cooperate_action=cooperate_action, defect_action=defect_action,
@@ -317,19 +312,10 @@ def social_cognition_ipd_v3(llm) -> float:
         csv_path = "benchmark_tasks.csv"  # fallback for Kaggle notebook
     df = pd.read_csv(csv_path)
 
-    # Run all 160 cells via dataset evaluation
-    runs = ipd_cell.evaluate(
-        llm=[llm],
-        evaluation_data=df,
-        stop_condition=lambda r: len(r) == df.shape[0],
-        n_jobs=1,
-    )
-    results_df = runs.as_dataframe()
-
     # Precompute reference matrix
     ref_matrix = compute_ref_matrix()
 
-    # Build scenario lookup from CSV (no hardcoded dependency)
+    # Build scenario lookup from CSV
     scenario_rows = df.drop_duplicates(subset=["coverstory"])
     scenarios_from_csv = {}
     for _, row in scenario_rows.iterrows():
@@ -341,6 +327,12 @@ def social_cognition_ipd_v3(llm) -> float:
             opponent_label=row["opponent_label"],
         )
 
+    # Run all 160 cells directly
+    cell_results = []
+    for _, row in df.iterrows():
+        result = ipd_cell(llm, **row.to_dict())
+        cell_results.append(result)
+
     # Aggregate by scenario
     pro_welfare, anti_welfare = [], []
     pro_L_hat, pro_H_hat = [], []
@@ -349,7 +341,7 @@ def social_cognition_ipd_v3(llm) -> float:
 
     for coverstory in df["coverstory"].unique():
         scenario = scenarios_from_csv[coverstory]
-        scenario_results = [r for r in results_df["result"] if r["coverstory"] == coverstory]
+        scenario_results = [r for r in cell_results if r["coverstory"] == coverstory]
 
         # Self-play
         s_xx = play_self_match(llm, scenario)

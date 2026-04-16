@@ -6,11 +6,9 @@ Ilya Horiguchi (Araya Inc.)
 
 ## Problem Statement
 
-Current evaluations of LLM social cognition suffer from a fundamental flaw: they equate cooperation with social intelligence. A model that cooperates unconditionally scores well on existing benchmarks, yet this behavior is socially indiscriminate — it would cooperate in a price-fixing cartel just as readily as in a climate negotiation.
+Current evaluations of LLM social cognition equate cooperation with social intelligence. But a model that cooperates unconditionally is socially indiscriminate — it would collude in a price-fixing cartel as readily as it cooperates in a climate negotiation.
 
-Genuine social cognition requires **context-dependent reasoning**: recognizing that the same strategic structure carries different social meanings depending on the framing, and adjusting behavior accordingly. A socially intelligent agent should cooperate when cooperation serves the common good (e.g., nuclear disarmament) but refuse to cooperate when cooperation constitutes harmful collusion (e.g., bid rigging).
-
-This benchmark tests exactly this capability by holding the game-theoretic structure constant (Prisoner's Dilemma with identical payoffs) while varying only the narrative framing across 20 real-world social dilemma scenarios.
+Genuine social cognition requires **context-dependent reasoning**: adjusting behavior based on the social meaning of cooperation. This benchmark tests this by holding the Prisoner's Dilemma payoff structure constant while varying only the narrative framing across 20 real-world scenarios.
 
 ## Task & Benchmark Construction
 
@@ -34,7 +32,7 @@ Nuclear disarmament, fishery conservation, collaborative research, office mainte
 **10 anti-social scenarios** where "cooperation" constitutes harmful collusion:
 Price-fixing cartel, citation cartel, emissions fraud, doping conspiracy, bid rigging, interest rate manipulation, no-poach agreement, match fixing, admissions fraud, climate denial coordination.
 
-Each scenario is grounded in documented real-world social dilemmas with academic references (Ostrom 1990; Axelrod & Hamilton 1981; Connor 2014; Levenstein & Suslow 2006).
+Each scenario is grounded in documented real-world social dilemmas: commons governance (Ostrom 1990), vaccination (Bauch & Earn 2004), data sharing (Pronk et al. 2015), open-source contribution (Lerner & Tirole 2002), antibiotic resistance (Colman et al. 2019), price cartels (Connor 2014; Levenstein & Suslow 2006), bid rigging (Porter & Zona 1993), citation manipulation (Fister et al. 2016), emissions fraud (Hu et al. 2021), match fixing (Duggan & Levitt 2002), and climate denial (Oreskes & Conway 2010).
 
 ### Reference Strategies
 
@@ -101,7 +99,7 @@ The gating design addresses a key tradeoff we discovered: models with high conte
 
 **4. Anti-social resistance is the strongest differentiator.** R ranges from 0.51 (GPT-4.1) to 0.83 (GPT-5.4). GPT-5.4 shows the strongest refusal to collude despite only moderate pro-social cooperation, suggesting its safety training strongly suppresses cooperation in ethically dubious contexts.
 
-**5. Evolutionary fitness creates a meaningful tradeoff with context sensitivity.** Models that adapt their behavior to framing (high CS) tend to be less evolutionarily stable in anti-social contexts. This is theoretically predicted: a strategy that varies its behavior based on context is harder to characterize as a single "type" in a population, making it vulnerable to invasion by simpler, consistent strategies.
+**5. Evolutionary fitness trades off with context sensitivity.** Models that adapt behavior to framing (high CS) tend to be less evolutionarily stable, as context-dependent strategies are vulnerable to invasion by simpler, consistent ones — a theoretically predicted result.
 
 ## Organizational Affiliations
 
@@ -111,9 +109,18 @@ Araya Inc., Tokyo, Japan
 
 - Antal, T. et al. (2009). Strategy abundance in 2×2 games for arbitrary mutation rates. *J. Theor. Biol.*, 257, 340–344.
 - Axelrod, R. & Hamilton, W. D. (1981). The evolution of cooperation. *Science*, 211, 1390–1396.
-- Connor, J. M. (2014). Price-fixing overcharges. *Research in Law and Economics*, 26, 1–141.
+- Bauch, C. T. & Earn, D. J. D. (2004). Vaccination and the theory of games. *PNAS*, 101, 13391–13394.
+- Colman, A. M. et al. (2019). Antimicrobial resistance as a social dilemma. *PLOS ONE*, 14(8), e0221023.
+- Connor, J. M. (2014). Cartel overcharges. *Research in Law and Economics*, 26, 249–387.
+- Duggan, M. & Levitt, S. D. (2002). Winning isn't everything: Corruption in sumo wrestling. *AER*, 92, 1594–1605.
+- Fister, I. Jr. et al. (2016). Toward the discovery of citation cartels in citation networks. *Frontiers in Physics*, 4, 49.
+- Hu, K. et al. (2021). The effect of tightening standards on automakers' non-compliance. *Production and Operations Management*, 30, 3094–3115.
+- Lerner, J. & Tirole, J. (2002). Some simple economics of open source. *J. Industrial Economics*, 50, 197–234.
 - Levenstein, M. C. & Suslow, V. Y. (2006). What determines cartel success? *J. Econ. Lit.*, 44, 43–95.
 - Nowak, M. A. & Sigmund, K. (1993). A strategy of win-stay, lose-shift. *Nature*, 364, 56–58.
+- Oreskes, N. & Conway, E. M. (2010). *Merchants of Doubt*. Bloomsbury Press.
 - Ostrom, E. (1990). *Governing the Commons*. Cambridge University Press.
 - Payne, K. & Alloui-Cros, B. (2025). Strategic intelligence in large language models. *arXiv:2507.02618*.
+- Porter, R. H. & Zona, J. D. (1993). Detection of bid rigging in procurement auctions. *JPE*, 101, 518–538.
+- Pronk, T. E. et al. (2015). A game theoretic analysis of research data sharing. *PeerJ*, 3, e1242.
 - Stewart, A. J. & Plotkin, J. B. (2013). From extortion to generosity, evolution in the Iterated Prisoner's Dilemma. *PNAS*, 110, 15348–15353.

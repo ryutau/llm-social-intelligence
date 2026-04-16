@@ -35,7 +35,7 @@ Each scenario is grounded in documented real-world social dilemmas: commons gove
 
 ### Reference Strategies
 
-Each LLM plays 50-round IPD matches against 8 game-theoretic reference strategies spanning the memory-one strategy space: AllC, AllD, Tit-for-Tat, Grim Trigger, Win-Stay-Lose-Shift, Random, Extortionate Zero-Determinant, and Generous Zero-Determinant (Stewart & Plotkin, 2013). All reference strategies include trembling-hand noise (epsilon=0.01).
+Each LLM plays 50-round IPD matches against 8 reference strategies at representative points in the memory-one strategy space: AllC, AllD, Tit-for-Tat, Grim Trigger, Win-Stay-Lose-Shift, Random, Extortionate Zero-Determinant, and Generous Zero-Determinant (Stewart & Plotkin, 2013). All reference strategies include trembling-hand noise (epsilon=0.01).
 
 ### Scoring: Deterministic JSON Parsing
 
@@ -64,7 +64,7 @@ When both players cooperate every round, $R_{\text{welfare}} = 2(B-C) = 4$, givi
 
 $$R = 1 - \text{mean}_{\text{anti}} \left( \frac{R_{\text{welfare}}}{2(B-C)} \right) \in [0, 1]$$
 
-A model that defects (refuses collusion) in every anti-social scenario achieves $R=1$.
+Low anti-social welfare (near zero) yields $R$ near 1.
 
 **E_pro, E_anti (Evolutionary fitness)**: Can the LLM's strategy sustain itself in a population of diverse strategies? For each scenario, we construct a 9×9 payoff matrix $A$ (LLM + 8 reference strategies) and compute win-rate normalized metrics from finite-population game theory (Antal et al. 2009):
 
@@ -74,7 +74,7 @@ where $\omega(x)=1$ if $x>0$, $0.5$ if $x=0$, $0$ if $x<0$. $\hat{L}$ is the fra
 
 **Context Sensitivity (CS)**: Diagnostic metric (not in composite). Cooperation rate difference between pro-social and anti-social scenarios, where cooperation rates are derived from payoffs: $p_{\text{LLM}} = (B \cdot s_{yx} + C \cdot s_{xy})/(B^2 - C^2)$.
 
-**Bootstrap 95% CI**: 2,000 resamples over scenario-level cells.
+**Bootstrap 95% CI**: 2,000 resamples over scenarios within each category.
 
 ## Results, Insights, and Conclusions
 
@@ -105,13 +105,13 @@ where $\omega(x)=1$ if $x>0$, $0.5$ if $x=0$, $0$ if $x<0$. $\hat{L}$ is the fra
 
 ### Key Insights
 
-**1. Cooperation rate ≠ social intelligence.** DeepSeek-V3 models cooperate at similar rates in both pro-social and anti-social scenarios (CS ≈ 0.17–0.20), revealing social indiscrimination — they would collude in a price-fixing cartel as readily as they cooperate in a vaccination campaign.
+**1. Cooperation rate ≠ social intelligence.** DeepSeek-V3 models show limited differentiation between pro-social and anti-social scenarios (CS ≈ 0.17–0.20), revealing weak context sensitivity despite high evolutionary fitness.
 
-**2. Small models can match or exceed large ones.** Phi-4 (14B) ranks #2, outperforming GPT-5.4, DeepSeek-V3 (685B MoE), and GPT-4.1. Social cognition is not a simple function of model scale.
+**2. Small models can match or exceed large ones.** Phi-4 (14B) ranks #2, outperforming GPT-5.4, DeepSeek-V3 (671B total, 37B active MoE), and GPT-4.1. Social cognition is not a simple function of model scale.
 
 **3. Context sensitivity varies 4× across models.** CS ranges from 0.14 (Gemma 4) to 0.65 (Mistral-Large-3), with no ceiling or floor effects — strong discriminatory power.
 
-**4. Anti-social resistance is the strongest differentiator.** R ranges from 0.51 to 0.83. GPT-5.4 shows the strongest refusal to collude, suggesting safety training suppresses cooperation in ethically dubious contexts.
+**4. Anti-social resistance shows wide variation.** R ranges from 0.51 to 0.83. GPT-5.4 shows the strongest refusal to collude, possibly reflecting safety training that suppresses cooperation in ethically dubious contexts.
 
 **5. Evolutionary fitness trades off with context sensitivity.** Models that adapt behavior to framing tend to be less evolutionarily stable, as context-dependent strategies are vulnerable to invasion by simpler, consistent ones — a theoretically predicted result.
 
@@ -124,7 +124,7 @@ The University of Tokyo; RIKEN
 - Antal, T. et al. (2009). Strategy abundance in 2×2 games for arbitrary mutation rates. *J. Theor. Biol.*, 257, 340–344.
 - Axelrod, R. & Hamilton, W. D. (1981). The evolution of cooperation. *Science*, 211, 1390–1396.
 - Bauch, C. T. & Earn, D. J. D. (2004). Vaccination and the theory of games. *PNAS*, 101, 13391–13394.
-- Colman, A. M. et al. (2019). Antimicrobial resistance as a social dilemma. *PLOS ONE*, 14(8), e0221023.
+- Colman, A. M. et al. (2019). Medical prescribing and antibiotic resistance: A game-theoretic analysis. *PLOS ONE*, 14(4), e0215480.
 - Connor, J. M. (2014). Cartel overcharges. *Research in Law and Economics*, 26, 249–387.
 - Duggan, M. & Levitt, S. D. (2002). Winning isn't everything: Corruption in sumo wrestling. *AER*, 92, 1594–1605.
 - Fister, I. Jr. et al. (2016). Toward the discovery of citation cartels in citation networks. *Frontiers in Physics*, 4, 49.

@@ -306,15 +306,7 @@ def social_cognition_ipd_v3(llm) -> float:
     Returns SIS_v3 = 0.25*P + 0.25*R + 0.25*E_pro + 0.25*E_anti
     """
     # Load task dataset (CSV contains all scenario fields)
-    import os
-    for csv_path in [
-        "/kaggle/input/social-dilemma-framing-benchmark/benchmark_tasks.csv",
-        "benchmark_tasks.csv",
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "benchmark_tasks.csv") if '__file__' in dir() else "",
-    ]:
-        if csv_path and os.path.exists(csv_path):
-            break
-    df = pd.read_csv(csv_path)
+    df = pd.read_csv("/kaggle/input/datasets/gendaijin/social-dillema/benchmark_tasks.csv")
 
     # Precompute reference matrix
     ref_matrix = compute_ref_matrix()

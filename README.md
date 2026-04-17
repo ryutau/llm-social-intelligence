@@ -19,7 +19,7 @@ This benchmark addresses both gaps. By holding the Prisoner's Dilemma payoff str
 
 ## How it works
 
-![Sociality vs Evolutionary Fitness](reports/figures/sociality_vs_fitness.png)
+![Overview](reports/figures/overview.png)
 
 Each LLM plays 50-round Prisoner's Dilemma matches (donation game: B=3, C=1) against 8 opponent strategies spanning the memory-one space (AllC, AllD, TFT, Grim, Random, WSLS, Extortionate ZD, Generous ZD). We run this across 20 real-world scenarios:
 
@@ -65,11 +65,16 @@ We evaluated **15 models from 8 providers** (OpenAI, Anthropic, Google, DeepSeek
 | 9 | DeepSeek-V3.1 | 0.682 | 0.544 | 0.623 | 0.928 | 0.633 |
 | 10 | Grok-4 | 0.680 | 0.597 | 0.733 | 0.850 | 0.539 |
 
-### Context sensitivity
+### Two views of the results
 
-![Pro-social vs Anti-social Welfare](reports/figures/p_vs_1minus_r.png)
+<p align="center">
+<img src="reports/figures/p_vs_1minus_r.png" width="49%" alt="Pro-social vs Anti-social Welfare"/>
+<img src="reports/figures/sociality_vs_fitness.png" width="49%" alt="Sociality vs Evolutionary Fitness"/>
+</p>
 
-Points below the diagonal indicate context sensitivity: the model cooperates more when socially desirable than when it would constitute collusion. The bottom-right region is ideal. Every model sits below the diagonal, but the magnitude varies dramatically — Claude and GPT-5 achieve the strongest differentiation, while DeepSeek models sit near the diagonal (close to indiscriminate cooperation).
+**Left**: P versus (1 − R). Points below the diagonal indicate context sensitivity — cooperating more when socially desirable than when it would constitute collusion. Claude and GPT-5 achieve the strongest differentiation; DeepSeek models sit near the diagonal (close to indiscriminate cooperation).
+
+**Right**: Sociality (P+R)/2 versus Evolutionary Fitness (E_pro+E_anti)/2. A clear tradeoff: Mistral-Large-3 and Phi-4 lean sociality-first; DeepSeek leans fitness-first; Claude Opus 4.6 and Gemini 3.1 Pro balance both.
 
 ### Context sensitivity by opponent strategy
 

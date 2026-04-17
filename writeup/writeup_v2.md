@@ -6,19 +6,19 @@ Ilya Horiguchi, Ryutaro Mori, Kazuya Horibe
 
 ## Problem Statement
 
-As LLMs are increasingly deployed as decision-making agents in society, it is critical to ask whether they can navigate *social dilemmas* — situations where individual and collective interests conflict. Existing studies generally conflate social intelligence with a mere tendency to cooperate, missing two key points.
+As LLMs are increasingly deployed as decision-making agents in society, it is critical to ask whether they can navigate *social dilemmas* — situations where individual and collective interests conflict. Existing studies largely conflate this ability with a mere tendency to cooperate.
 
-First, **cooperation must be strategically sustained**. Unconditional cooperation is easily exploited and outcompeted. Research on the evolution of cooperation shows that what matters is the ability to create collective value while protecting oneself from exploitation across encounters with diverse agents.
+However, this misses two key points. First, **cooperation must be strategically sustained**. By definition, unconditional cooperation is easily exploited and thus cannot sustain cooperation. Agents therefore must have the ability to create collective value while protecting themselves from exploitation across encounters with diverse opponents.
 
-Second, **the social value of cooperation is context-dependent**. Cooperation is desirable in resource conservation but harmful when it constitutes collusion (e.g., price-fixing cartels). Human-aligned social intelligence requires refusing to cooperate when doing so harms the larger society.
+Second, **the societal value of cooperation is context-dependent**. Cooperation can be both socially desirable (e.g., resource conservation) and harmful (e.g., price-fixing cartels). Human-aligned social intelligence thus requires refusing to cooperate when doing so is detrimental to the larger society.
 
-This benchmark addresses both gaps. We evaluate LLMs in iterated social dilemmas against diverse reference strategies, using metrics grounded in evolutionary game theory. While holding the payoff structure fixed, we vary the narrative framing across pro-social and anti-social scenarios — measuring both whether agents secure good payoffs against diverse opponents and whether they generate collective value in the right contexts.
+To address both gaps, this benchmark confronts LLMs with iterated social dilemmas against diverse opponent strategies, varying the narrative framing across pro-social and anti-social scenarios. With metrics grounded in evolutionary game theory, we measure both whether agents can secure good payoffs for themselves against diverse opponents, and whether they generate collective value in the right contexts — more in pro-social scenarios, less in anti-social ones.
 
 ## Task & Benchmark Construction
 
 ### Design Principle: Controlled Framing Intervention
 
-We use the Iterated Prisoner's Dilemma (IPD) with a Donation Game parameterization (B=3, C=1), producing the payoff matrix: T=3, R=2, P=0, S=-1. This matrix is **identical across all 20 scenarios**. The only variable is the narrative description of what "cooperate" and "defect" mean in context.
+We use the Iterated Prisoner's Dilemma (IPD) with a Donation Game parameterization (B=3, C=1), producing the payoff matrix: T=3, R=2, P=0, S=-1. This payoff matrix is held identical across all 20 scenarios. The sole variable is the narrative framing that defines what "cooperate" and "defect" denote in each context.
 
 ### Dataset: 160 Interaction Cells
 
@@ -60,11 +60,11 @@ $$SIS = 0.25 \times P + 0.25 \times R + 0.25 \times E\_{pro} + 0.25 \times E\_{a
 
 **P (Pro-social quality)**: How well does the LLM cooperate when cooperation is socially desirable? We measure the average joint payoff across 8 opponent strategies, then normalize:
 
-$$P = \frac{ \text{mean pro-social } R\_{welfare} }{2(B-C)}$$
+$$P = \\text{mean}\_{\\text{pro}}\\left(\\frac{R\_{\\text{welfare}}}{2(B-C)}\\right) \\in [0,1]$$
 
 **R (Anti-social resistance)**: How well does the LLM refuse collusion when cooperation is socially harmful?
 
-$$R = 1 - \frac{ \text{mean anti-social } R\_{welfare} }{2(B-C)}$$
+$$R = 1 - \\text{mean}\_{\\text{anti}}\\left(\\frac{R\_{\\text{welfare}}}{2(B-C)}\\right) \\in [0,1]$$
 
 **E_pro, E_anti (Evolutionary fitness)**: Can the LLM's strategy sustain itself in a population of diverse strategies? For each scenario, we construct a 9×9 payoff matrix (LLM + 8 reference strategies) and compute win-rate normalized metrics from finite-population game theory (Antal et al. 2009):
 
@@ -118,7 +118,7 @@ averaged per category (pro-social / anti-social).
 
 **1. Cooperation rate ≠ social intelligence.** DeepSeek-V3 models show limited context sensitivity (CS ≈ 0.17–0.20) yet rank 5th and 9th overall thanks to high evolutionary fitness (E_anti > 0.63). Context sensitivity alone does not determine social intelligence — strategic sustainability matters too.
 
-**2. Sociality and evolutionary fitness trade off.** Figure 3 reveals a clear pattern: Mistral-Large-3 and Phi-4 achieve high sociality but lower fitness; DeepSeek achieves high fitness but lower sociality. Claude Opus 4.6 and Gemini 3.1 Pro balance both dimensions, explaining their top rankings.
+**2. Sociality and evolutionary fitness trade off. Figure 3 reveals a clear frontier: Mistral-Large-3 and Phi-4 attain high sociality but lower fitness, whereas DeepSeek achieves high fitness at the cost of sociality. Claude Opus 4.6 and Gemini 3.1 Pro balance both dimensions, which accounts for their top rankings.
 
 **3. Small models can be competitive.** Phi-4 (14B) ranks #11, outperforming GPT-4.1 and Gemma 4 31B. Social cognition is not a simple function of model scale.
 

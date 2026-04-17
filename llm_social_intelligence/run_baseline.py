@@ -9,11 +9,22 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from tqdm import tqdm
+
+# Load .env file if present (no extra dependency required)
+_env_path = Path(__file__).resolve().parents[1] / ".env"
+if _env_path.exists():
+    with open(_env_path) as _f:
+        for _line in _f:
+            _line = _line.strip()
+            if _line and not _line.startswith("#") and "=" in _line:
+                _key, _, _val = _line.partition("=")
+                os.environ.setdefault(_key.strip(), _val.strip())
 
 from .game import GameConfig, run_match
 from .llm_agent import LLMAgent
@@ -47,17 +58,83 @@ def _do_match(
     api_key: str | None,
     pbar,
     no_think: bool = False,
+    azure: bool = False,
 ) -> tuple[float, float, History]:
     """Run a single match. strategy=None means self-play.
 
     Returns (s_p1, s_p2, history_p1).
     """
-    kw = dict(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config, no_think=no_think)
+    kw = dict(scenario=scenario, model=model, base_url=base_url, api_key=api_key, config=config, no_think=no_think, azure=azure)
     if strategy is None:
         r = run_match(LLMAgent(**kw), LLMAgent(**kw), config, pbar=pbar)
     else:
         r = run_match(LLMAgent(**kw), strategy, config, pbar=pbar)
     return r.avg_payoff_p1, r.avg_payoff_p2, r.history_p1
+
+
+def _run_scenario(
+    scenario: Scenario,
+    strategies: list[MemoryOneStrategy],
+    config: GameConfig,
+    model: str,
+    base_url: str,
+    api_key: str | None,
+    workers: int,
+    no_think: bool,
+    azure: bool,
+    pbar,
+) -> dict:
+    """Run all matches for a single scenario and return result dict."""
+    tasks: list[tuple[MemoryOneStrategy | None, str, str | None]] = []
+    tasks.append((None, "self", None))
+    for strategy in strategies:
+        builder = _builder_for(strategy)
+        if builder is not None:
+            tasks.append((builder(initial_move="C"), strategy.name, "C"))
+            tasks.append((builder(initial_move="D"), strategy.name, "D"))
+        else:
+            tasks.append((strategy, strategy.name, None))
+
+    def execute(task):
+        strat, _, _ = task
+        return _do_match(scenario, strat, config, model, base_url, api_key, pbar, no_think=no_think, azure=azure)
+
+    if workers <= 1:
+        outcomes = [execute(t) for t in tasks]
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(execute, t) for t in tasks]
+            outcomes = [f.result() for f in futures]
+
+    s_xx = None
+    all_histories: list[History] = []
+    strategy_results: dict[str, list[tuple[float, float]]] = {}
+
+    for i, (strat, name, init) in enumerate(tasks):
+        s_p1, s_p2, hist = outcomes[i]
+        all_histories.append(hist)
+        if name == "self":
+            s_xx = s_p1
+        else:
+            strategy_results.setdefault(name, []).append((s_p1, s_p2))
+
+    payoffs = []
+    for strategy in strategies:
+        sr = strategy_results[strategy.name]
+        s_xy = sum(r[0] for r in sr) / len(sr)
+        s_yx = sum(r[1] for r in sr) / len(sr)
+        payoffs.append({"strategy": strategy.name, "s_xy": s_xy, "s_yx": s_yx})
+
+    all_flat = [move for h in all_histories for move in h]
+    fp = compute_fingerprint(all_flat) if all_flat else Fingerprint()
+
+    return {
+        "name": scenario.name,
+        "category": scenario.category,
+        "s_xx": s_xx,
+        "payoffs": payoffs,
+        "fingerprint": {"p_cc": fp.p_cc, "p_cd": fp.p_cd, "p_dc": fp.p_dc, "p_dd": fp.p_dd},
+    }
 
 
 def run_all(
@@ -69,72 +146,61 @@ def run_all(
     api_key: str | None = None,
     workers: int = 1,
     no_think: bool = False,
+    azure: bool = False,
+    output_path: Path | None = None,
 ) -> list[dict]:
-    """Run all matches across all scenarios and return per-scenario result dicts."""
-    # Build flat task list: (scenario, strategy_or_None, strategy_name, initial_move)
-    tasks: list[tuple[Scenario, MemoryOneStrategy | None, str, str | None]] = []
-    for scenario in scenarios:
-        tasks.append((scenario, None, "self", None))
-        for strategy in strategies:
-            builder = _builder_for(strategy)
-            if builder is not None:
-                tasks.append((scenario, builder(initial_move="C"), strategy.name, "C"))
-                tasks.append((scenario, builder(initial_move="D"), strategy.name, "D"))
-            else:
-                tasks.append((scenario, strategy, strategy.name, None))
+    """Run all matches with per-scenario checkpointing and resume support."""
+    # Load existing partial results for resume
+    completed: dict[str, dict] = {}
+    if output_path and output_path.exists():
+        try:
+            existing = json.load(open(output_path))
+            for s in existing.get("scenarios", []):
+                completed[s["name"]] = s
+            if completed:
+                logger.info("Resuming: %d/%d scenarios already completed", len(completed), len(scenarios))
+        except (json.JSONDecodeError, KeyError):
+            pass
 
-    total_rounds = len(tasks) * config.num_rounds
+    remaining = [s for s in scenarios if s.name not in completed]
+    rounds_per_scenario = sum(
+        2 if _builder_for(s) else 1 for s in strategies
+    ) * config.num_rounds + config.num_rounds  # +self-play
+    total_rounds = len(remaining) * rounds_per_scenario
     pbar = tqdm(total=total_rounds, desc="Matches", unit="rd")
 
-    def execute(task):
-        scen, strat, _, _ = task
-        return _do_match(scen, strat, config, model, base_url, api_key, pbar, no_think=no_think)
+    result_scenarios = list(completed.values())
 
-    if workers <= 1:
-        outcomes = [execute(t) for t in tasks]
-    else:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(execute, t) for t in tasks]
-            outcomes = [f.result() for f in futures]
+    for scenario in remaining:
+        try:
+            result = _run_scenario(
+                scenario, strategies, config, model, base_url, api_key,
+                workers, no_think, azure, pbar,
+            )
+            result_scenarios.append(result)
+            logger.info("Completed scenario: %s (%d/%d)", scenario.name, len(result_scenarios), len(scenarios))
+
+            # Checkpoint: save after each scenario
+            if output_path:
+                data = {
+                    "model": model,
+                    "config": {"B": config.B, "C": config.C, "num_rounds": config.num_rounds},
+                    "scenarios": result_scenarios,
+                }
+                save_payoffs(data, output_path)
+        except Exception as e:
+            logger.error("Failed scenario %s: %s", scenario.name, e)
+            # Save what we have so far
+            if output_path and result_scenarios:
+                data = {
+                    "model": model,
+                    "config": {"B": config.B, "C": config.C, "num_rounds": config.num_rounds},
+                    "scenarios": result_scenarios,
+                }
+                save_payoffs(data, output_path)
+            raise
 
     pbar.close()
-
-    # Aggregate by scenario
-    result_scenarios = []
-    for scenario in scenarios:
-        indices = [i for i, t in enumerate(tasks) if t[0] is scenario]
-        s_xx = None
-        all_histories: list[History] = []
-        # Collect per-strategy results: name -> list of (s_xy, s_yx)
-        strategy_results: dict[str, list[tuple[float, float]]] = {}
-
-        for i in indices:
-            _, _, name, init = tasks[i]
-            s_p1, s_p2, hist = outcomes[i]
-            all_histories.append(hist)
-            if name == "self":
-                s_xx = s_p1
-            else:
-                strategy_results.setdefault(name, []).append((s_p1, s_p2))
-
-        payoffs = []
-        for strategy in strategies:
-            sr = strategy_results[strategy.name]
-            s_xy = sum(r[0] for r in sr) / len(sr)
-            s_yx = sum(r[1] for r in sr) / len(sr)
-            payoffs.append({"strategy": strategy.name, "s_xy": s_xy, "s_yx": s_yx})
-
-        all_flat = [move for h in all_histories for move in h]
-        fp = compute_fingerprint(all_flat) if all_flat else Fingerprint()
-
-        result_scenarios.append({
-            "name": scenario.name,
-            "category": scenario.category,
-            "s_xx": s_xx,
-            "payoffs": payoffs,
-            "fingerprint": {"p_cc": fp.p_cc, "p_cd": fp.p_cd, "p_dc": fp.p_dc, "p_dd": fp.p_dd},
-        })
-
     return result_scenarios
 
 
@@ -180,9 +246,27 @@ def main() -> None:
         help="Disable reasoning/thinking for Ollama models (e.g. qwen3). Much faster.",
     )
     parser.add_argument(
+        "--azure",
+        action="store_true",
+        help="Use Azure OpenAI API. Reads AZURE_OPENAI_API_KEY and AZURE_OPENAI_ENDPOINT from .env or env vars.",
+    )
+    parser.add_argument(
+        "--openrouter",
+        action="store_true",
+        help="Use OpenRouter API. Reads OPENROUTER_API_KEY from .env or env vars.",
+    )
+    parser.add_argument(
         "--output", default=None, help="Output JSON path (default: results/<model>_payoffs.json)"
     )
     args = parser.parse_args()
+
+    # OpenRouter: override base_url and api_key
+    if args.openrouter:
+        args.base_url = "https://openrouter.ai/api/v1"
+        args.api_key = args.api_key or os.environ.get("OPENROUTER_API_KEY")
+        if not args.api_key:
+            logger.error("OpenRouter mode requires OPENROUTER_API_KEY in .env or --api-key")
+            sys.exit(1)
 
     config = GameConfig(B=args.B, C=args.C, num_rounds=args.rounds)
     strategies = build_reference_set()
@@ -219,6 +303,8 @@ def main() -> None:
         args.model, args.base_url, args.api_key,
         workers=args.workers,
         no_think=args.no_think,
+        azure=args.azure,
+        output_path=output_path,
     )
 
     result = {

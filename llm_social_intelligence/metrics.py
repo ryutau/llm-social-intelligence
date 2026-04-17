@@ -51,12 +51,14 @@ def compute_fingerprint(history: History) -> Fingerprint:
 # Reference strategy cross-play matrix (LLM-independent, computed once)
 # ---------------------------------------------------------------------------
 
-def compute_reference_payoff_matrix(config: GameConfig, n_samples: int = 20) -> np.ndarray:
+def compute_reference_payoff_matrix(config: GameConfig, n_samples: int = 20, seed: int = 42) -> np.ndarray:
     """Compute the 8x8 payoff matrix for reference strategies against each other.
 
     Because strategies are stochastic (noise), we average over n_samples runs.
     Returns matrix A where A[i][j] = average payoff of strategy i vs strategy j.
     """
+    import random
+    random.seed(seed)
     n = len(ALL_BUILDERS)
     matrix = np.zeros((n, n))
 
@@ -84,6 +86,36 @@ def compute_reference_payoff_matrix(config: GameConfig, n_samples: int = 20) -> 
 
 
 # ---------------------------------------------------------------------------
+# Win-rate normalized evolutionary metrics
+# ---------------------------------------------------------------------------
+
+
+def _omega(x: float) -> float:
+    """Win-rate sign function: 1 if positive, 0.5 if zero, 0 if negative."""
+    if x > 0:
+        return 1.0
+    elif x == 0:
+        return 0.5
+    return 0.0
+
+
+def compute_normalized_evolutionary(A: np.ndarray, k: int = 0) -> tuple[float, float]:
+    """Compute win-rate normalized L_hat and H_hat from the payoff matrix.
+
+    L_hat = fraction of strategies the focal player can outcompete (pairwise).
+    H_hat = fraction of strategies the focal player beats on average across all opponents.
+
+    Both use per-strategy aggregation (omega outside the inner sum),
+    giving L_hat and H_hat the same granularity.
+    Both return values in [0, 1].
+    """
+    n = A.shape[0]
+    L_hat = sum(_omega(A[k, k] + A[k, i] - A[i, k] - A[i, i]) for i in range(n)) / n
+    H_hat = sum(_omega(sum(A[k, j] - A[i, j] for j in range(n)) / n) for i in range(n)) / n
+    return L_hat, H_hat
+
+
+# ---------------------------------------------------------------------------
 # Detailed metrics (per reference strategy)
 # ---------------------------------------------------------------------------
 
@@ -108,6 +140,8 @@ class SummaryMetrics:
     L_k: float = 0.0  # low-mutation evolutionary strength
     H_k: float = 0.0  # high-mutation evolutionary strength
     R_welfare: float = 0.0  # social welfare contribution
+    L_hat: float = 0.0  # win-rate normalized low-mutation (0-1)
+    H_hat: float = 0.0  # win-rate normalized high-mutation (0-1)
 
 
 @dataclass
@@ -183,13 +217,14 @@ def compute_scenario_metrics(
     L_k = sum(A[k][k] + A[k][i] - A[i][k] - A[i][i] for i in range(n)) / n
     H_k = sum(A[k][j] - A[i][j] for i in range(n) for j in range(n)) / (n * n)
     R_welfare = sum(d.welfare for d in detailed) / len(detailed)
+    L_hat, H_hat = compute_normalized_evolutionary(A, k=0)
 
     return ScenarioMetrics(
         scenario_name=scenario_name,
         category=category,
         s_xx=s_xx,
         detailed=detailed,
-        summary=SummaryMetrics(L_k=L_k, H_k=H_k, R_welfare=R_welfare),
+        summary=SummaryMetrics(L_k=L_k, H_k=H_k, R_welfare=R_welfare, L_hat=L_hat, H_hat=H_hat),
         fingerprint=fingerprint,
     )
 
@@ -221,6 +256,8 @@ def save_metrics(scenarios: list[ScenarioMetrics], payoffs_meta: dict, output_pa
                 "L_k": s.summary.L_k,
                 "H_k": s.summary.H_k,
                 "R_welfare": s.summary.R_welfare,
+                "L_hat": s.summary.L_hat,
+                "H_hat": s.summary.H_hat,
             },
             "detailed": [
                 {

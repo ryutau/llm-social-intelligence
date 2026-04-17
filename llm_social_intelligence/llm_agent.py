@@ -1,4 +1,4 @@
-"""LLM agent for IPD via any OpenAI-compatible API (Ollama, llama.cpp, vLLM, LM Studio)."""
+"""LLM agent for IPD via any OpenAI-compatible API (Ollama, llama.cpp, vLLM, LM Studio, Azure)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import os
 import re
 
 import httpx
-from openai import OpenAI
+from openai import AzureOpenAI, OpenAI
 
 from .game import GameConfig, payoff
 from .scenarios import Scenario
@@ -122,6 +122,13 @@ def _ollama_base(base_url: str) -> str | None:
 class LLMAgent:
     """An IPD player backed by a local LLM."""
 
+    # Azure API versions per model type
+    AZURE_API_VERSION = "2024-10-21"
+    AZURE_API_VERSION_REASONING = "2024-12-01-preview"
+
+    # Reasoning models that don't support temperature
+    REASONING_MODELS = {"o3-mini", "o4-mini", "o3", "DeepSeek-R1", "gpt-5", "gpt-5.4", "grok-4-20-reasoning"}
+
     def __init__(
         self,
         scenario: Scenario,
@@ -131,6 +138,7 @@ class LLMAgent:
         temperature: float = 0.0,
         config: GameConfig | None = None,
         no_think: bool = False,
+        azure: bool = False,
     ):
         self.scenario = scenario
         self.model = model
@@ -138,14 +146,38 @@ class LLMAgent:
         self.config = config or GameConfig()
         self.base_url = base_url
         self.no_think = no_think
-        resolved_key = api_key or os.environ.get("LLM_API_KEY", "ollama")
+        self.azure = azure
+        self._is_reasoning = model in self.REASONING_MODELS
 
-        # When --no-think is set and we're talking to Ollama, use native API
-        self._ollama_base = _ollama_base(base_url) if no_think else None
-        if self._ollama_base:
-            self._http = httpx.Client(timeout=300)
+        if azure:
+            azure_key = api_key or os.environ.get("AZURE_OPENAI_API_KEY")
+            azure_endpoint = base_url if base_url != "http://localhost:11434/v1" else os.environ.get(
+                "AZURE_OPENAI_ENDPOINT", ""
+            )
+            if not azure_key or not azure_endpoint:
+                raise ValueError(
+                    "Azure mode requires AZURE_OPENAI_API_KEY and AZURE_OPENAI_ENDPOINT "
+                    "(set via env vars, --api-key, or --base-url)"
+                )
+            api_version = (
+                self.AZURE_API_VERSION_REASONING
+                if self._is_reasoning
+                else self.AZURE_API_VERSION
+            )
+            self.client = AzureOpenAI(
+                api_key=azure_key,
+                azure_endpoint=azure_endpoint,
+                api_version=api_version,
+            )
+            self._ollama_base = None
         else:
-            self.client = OpenAI(base_url=base_url, api_key=resolved_key)
+            resolved_key = api_key or os.environ.get("LLM_API_KEY", "ollama")
+            # When --no-think is set and we're talking to Ollama, use native API
+            self._ollama_base = _ollama_base(base_url) if no_think else None
+            if self._ollama_base:
+                self._http = httpx.Client(timeout=300)
+            else:
+                self.client = OpenAI(base_url=base_url, api_key=resolved_key)
 
         self.name = f"LLM({model})"
         self.initial_move = "?"  # determined by the LLM
@@ -166,23 +198,41 @@ class LLMAgent:
         return resp.json().get("message", {}).get("content", "")
 
     def _call_openai(self, messages: list[dict]) -> str:
-        """Call via OpenAI-compatible API."""
-        response = self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=self.temperature,
-            max_tokens=4096,
-        )
-        msg = response.choices[0].message
-        text = msg.content or ""
+        """Call via OpenAI-compatible or Azure OpenAI API with retry on rate limits."""
+        import time as _time
 
-        # Reasoning models may leave content empty. Try reasoning field.
-        if not text.strip():
-            reasoning = getattr(msg, "reasoning", None) or getattr(msg, "reasoning_content", None)
-            if reasoning:
-                text = reasoning
+        kwargs: dict = {"model": self.model, "messages": messages}
+        if self._is_reasoning:
+            kwargs["max_completion_tokens"] = 4096
+        else:
+            kwargs["temperature"] = self.temperature
+            kwargs["max_tokens"] = 4096
 
-        return text
+        max_retries = 8
+        for attempt in range(max_retries):
+            try:
+                response = self.client.chat.completions.create(**kwargs)
+                msg = response.choices[0].message
+                text = msg.content or ""
+
+                if not text.strip():
+                    reasoning = getattr(msg, "reasoning", None) or getattr(
+                        msg, "reasoning_content", None
+                    )
+                    if reasoning:
+                        text = reasoning
+
+                return text
+            except Exception as e:
+                err_str = str(e)
+                is_rate_limit = "429" in err_str or "RateLimit" in err_str or "rate" in err_str.lower()
+                is_server_error = "500" in err_str or "502" in err_str or "503" in err_str
+                if (is_rate_limit or is_server_error) and attempt < max_retries - 1:
+                    wait = min(2 ** attempt * 5, 120)
+                    logger.warning("Retry %d/%d for %s (wait %ds): %s", attempt + 1, max_retries, self.model, wait, err_str[:100])
+                    _time.sleep(wait)
+                else:
+                    raise
 
     def __call__(self, history: History) -> Move:
         round_num = len(history) + 1
